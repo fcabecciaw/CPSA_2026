@@ -5,9 +5,10 @@ pipeline (camera, DPU, overlay) and the server (HTTP, WebSocket, JPEG). They
 share exactly two things here:
 
 * :class:`FrameChannel` — one fixed-size shared-memory buffer carrying the
-  latest overlaid RGB frame. The writer copies into buffer ``seq % 2`` and then
-  publishes ``seq``; the reader copies the buffer of the newest published
-  sequence and re-reads the sequence, so a frame is either complete or skipped,
+  latest overlaid RGB frame, landscape or portrait (the same pixel count).
+  The writer copies into buffer ``seq % 2`` and then publishes ``seq``; the
+  reader copies the buffer of the newest published sequence and re-reads the
+  sequence, so a frame is either complete or skipped,
   never torn. The writer never waits for the reader, and the reader never waits
   for the writer: a slow server drops frames instead of slowing the pipeline.
 * :class:`MessageChannel` — a bounded queue of ``(topic, payload)`` snapshots.
@@ -49,7 +50,11 @@ _SEQUENCE = struct.Struct("<Q")
 """Published sequence number at header offset 8."""
 
 _GEOMETRY = struct.Struct("<II")
-"""``width`` and ``height`` at header offset 16."""
+"""``width`` and ``height``: of the allocation at header offset 16, of each slot's frame
+at :data:`_SLOT_GEOMETRY_OFFSET` + 8 * slot."""
+
+_SLOT_GEOMETRY_OFFSET = 24
+"""Header offset of slot 0's frame geometry; slot 1's follows it."""
 
 _READ_RETRIES = 4
 """Copies a reader attempts before giving up on a frame the writer keeps replacing."""
@@ -64,7 +69,9 @@ class FrameChannel:
 
     Args:
         name: Shared-memory name; ``None`` creates a new one.
-        width, height: Frame geometry in pixels, RGB uint8.
+        width, height: Frame geometry in pixels, RGB uint8. A frame of the same
+            pixel count in another shape (the portrait ``height x width``) fits
+            too: every slot records the geometry of the frame it holds.
         create: ``True`` to allocate the segment, ``False`` to attach by name.
 
     Raises:
@@ -98,6 +105,8 @@ class FrameChannel:
         if create:
             _SEQUENCE.pack_into(self._buffer, 8, 0)
             _GEOMETRY.pack_into(self._buffer, 16, self._width, self._height)
+            for slot in (0, 1):
+                self._pack_slot_geometry(slot, self._width, self._height)
             self._buffer[0:8] = FRAME_MAGIC
         elif bytes(self._buffer[0:8]) != FRAME_MAGIC:
             self.close()
@@ -126,12 +135,12 @@ class FrameChannel:
 
     @property
     def width(self) -> int:
-        """Frame width in pixels."""
+        """Frame width in pixels the channel was created with."""
         return self._width
 
     @property
     def height(self) -> int:
-        """Frame height in pixels."""
+        """Frame height in pixels the channel was created with."""
         return self._height
 
     @property
@@ -163,19 +172,30 @@ class FrameChannel:
 
         Raises:
             ValueError: If ``image`` is not an ``(H, W, 3)`` uint8 frame of this
-                channel's geometry.
+                channel's pixel count.
         """
 
         frame = np.asarray(image)
-        if frame.dtype != np.uint8 or frame.shape != (self._height, self._width, 3):
+        if (
+            frame.dtype != np.uint8
+            or frame.ndim != 3
+            or frame.shape[2] != 3
+            or frame.shape[0] * frame.shape[1] != self._width * self._height
+        ):
             raise ValueError(
-                f"expected a ({self._height}, {self._width}, 3) uint8 frame, "
+                f"expected a ({self._height}, {self._width}, 3) or "
+                f"({self._width}, {self._height}, 3) uint8 frame, "
                 f"got {frame.shape} {frame.dtype}"
             )
         if not frame.flags["C_CONTIGUOUS"]:
             frame = np.ascontiguousarray(frame)
         seq = self._last_seq + 1
-        np.copyto(self._view(seq % 2), frame)
+        slot = seq % 2
+        height, width = int(frame.shape[0]), int(frame.shape[1])
+        # The geometry goes in with the pixels, before the sequence publishes
+        # both: a reader that sees the sequence sees the frame's own shape.
+        self._pack_slot_geometry(slot, width, height)
+        np.copyto(self._view(slot, height, width), frame)
         _SEQUENCE.pack_into(self._buffer, 8, seq)
         self._last_seq = seq
         self._frames_written += 1
@@ -199,8 +219,15 @@ class FrameChannel:
         for _ in range(_READ_RETRIES):
             if seq <= last_seq:
                 return None
-            frame = np.empty((self._height, self._width, 3), dtype=np.uint8)
-            np.copyto(frame, self._view(seq % 2))
+            slot = seq % 2
+            width, height = _GEOMETRY.unpack_from(self._buffer, _SLOT_GEOMETRY_OFFSET + 8 * slot)
+            if width * height != self._width * self._height:
+                # Torn by a writer that replaced the slot: the sequence check
+                # below rejects it, so read the newest one again.
+                seq = _SEQUENCE.unpack_from(self._buffer, 8)[0]
+                continue
+            frame = np.empty((height, width, 3), dtype=np.uint8)
+            np.copyto(frame, self._view(slot, height, width))
             published = _SEQUENCE.unpack_from(self._buffer, 8)[0]
             if published == seq:
                 self._frames_read += 1
@@ -210,11 +237,14 @@ class FrameChannel:
             seq = published
         return None
 
-    def _view(self, slot: int) -> NDArray[np.uint8]:
-        """Mutable view of one frame buffer."""
+    def _pack_slot_geometry(self, slot: int, width: int, height: int) -> None:
+        _GEOMETRY.pack_into(self._buffer, _SLOT_GEOMETRY_OFFSET + 8 * slot, width, height)
+
+    def _view(self, slot: int, height: int, width: int) -> NDArray[np.uint8]:
+        """Mutable ``(height, width, 3)`` view of one frame buffer."""
         offset = _HEADER_SIZE + slot * self._frame_bytes
         view: NDArray[np.uint8] = np.ndarray(
-            (self._height, self._width, 3),
+            (height, width, 3),
             dtype=np.uint8,
             buffer=self._buffer,
             offset=offset,

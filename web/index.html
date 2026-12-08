@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it" data-ui="presentation">
+<html lang="it" data-ui="presentation" data-theme="neon">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -64,9 +64,19 @@
             hidden
             >voce: in pausa</span
           >
-          <div id="voice-picker" class="voice-picker debug-only" hidden></div>
-          <!-- "Calibrazione" (debug only): built by src/calibrationpanel.ts. -->
-          <div id="calibration" class="calibration debug-only"></div>
+          <!-- Operator drawer (debug only): calibration, voice and look, src/drawer.ts. -->
+          <button
+            class="operator-toggle debug-only"
+            id="operator-toggle"
+            type="button"
+            title="Pannello operatore: modello, soglie, immagine, voce, aspetto (C)"
+          >
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+              <path d="M14.5 4.5v15M17 9h1M17 12h1M17 15h1" />
+            </svg>
+            <span>Pannello</span>
+          </button>
           <button
             class="icon-button mute"
             id="mute-toggle"
@@ -260,6 +270,8 @@
 
         </section>
       </main>
+
+      <aside id="operator-drawer" class="debug-only"></aside>
 
       <noscript>Questa dashboard richiede JavaScript.</noscript>
     </div>

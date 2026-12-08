@@ -3,9 +3,10 @@
 The operator tunes these values from the dashboard's debug panel while the
 demo runs: the object detector (``detector``: YOLOX-nano or YOLOv5-nano), the
 YOLOX centre crop (``zoom``, ``zoom_center``), three camera controls
-(``gain``, ``exposure``, ``saturation``) and three detection thresholds
-(``person_conf``, ``held_conf``, ``object_conf``). ``config/showcase.yaml``
-holds the defaults; the accepted values are written to
+(``gain``, ``exposure``, ``saturation``), the frame orientation (``rotation``:
+landscape or one of the two portraits, for a camera mounted on its side) and
+three detection thresholds (``person_conf``, ``held_conf``, ``object_conf``).
+``config/showcase.yaml`` holds the defaults; the accepted values are written to
 ``~/cpsa/config/calibration.json`` and loaded at the next start as overrides on
 top of it, so a calibration survives a restart until ``calibration.reset``
 removes the file.
@@ -34,6 +35,7 @@ from typing import Any, Generic, TypeVar
 from cpsa.config import (
     DETECTOR_KINDS,
     GAIN_RANGE,
+    ROTATIONS,
     SATURATION_RANGE,
     ZOOM_RANGE,
     ModelConfig,
@@ -80,7 +82,7 @@ HELD_CLASSES = ("bottle", "cup", "cell phone", "book")
 cell phone and book 0.35, so ``held_conf`` 0.25 makes them 0.25 and 0.30).
 """
 
-CALIBRATION_KEYS = ("detector", "zoom", "zoom_center", *CAMERA_KEYS, *THRESHOLD_KEYS)
+CALIBRATION_KEYS = ("detector", "zoom", "zoom_center", *CAMERA_KEYS, "rotation", *THRESHOLD_KEYS)
 """Every value ``calibration.set`` accepts, in the order ``status`` lists them."""
 
 
@@ -101,6 +103,8 @@ class Calibration:
     """Threshold of the loosest :data:`HELD_CLASSES` class (the others keep their offset)."""
     object_conf: float = 0.35
     """Threshold of every other class (``model.object_conf``)."""
+    rotation: int = 0
+    """``camera.rotation``: 0 (landscape), 90 or 270 degrees clockwise (portrait)."""
 
     @classmethod
     def from_config(cls, config: ShowcaseConfig) -> Calibration:
@@ -111,6 +115,7 @@ class Calibration:
             gain=config.camera.gain,
             exposure=config.camera.exposure,
             saturation=config.camera.saturation,
+            rotation=config.camera.rotation,
             detector=config.model.kind,
             **_thresholds_of(config.model),
         )
@@ -136,6 +141,7 @@ class Calibration:
                 gain=self.gain,
                 exposure=self.exposure,
                 saturation=self.saturation,
+                rotation=self.rotation,
             ),
         )
 
@@ -154,8 +160,13 @@ class Calibration:
         return class_conf
 
     def camera_controls(self) -> dict[str, int]:
-        """The V4L2 part: ``{"gain", "exposure", "saturation"}``."""
-        return {"gain": self.gain, "exposure": self.exposure, "saturation": self.saturation}
+        """The camera's part: V4L2 ``gain``, ``exposure``, ``saturation``, and ``rotation``."""
+        return {
+            "gain": self.gain,
+            "exposure": self.exposure,
+            "saturation": self.saturation,
+            "rotation": self.rotation,
+        }
 
     def to_json(self) -> dict[str, Any]:
         """The ``status.calibration`` object and the content of the file."""
@@ -166,6 +177,7 @@ class Calibration:
             "gain": self.gain,
             "exposure": self.exposure,
             "saturation": self.saturation,
+            "rotation": self.rotation,
             "person_conf": round(self.person_conf, 3),
             "held_conf": round(self.held_conf, 3),
             "object_conf": round(self.object_conf, 3),
@@ -209,8 +221,9 @@ def parse_update(data: object) -> dict[str, Any]:
     Any non-empty subset of :data:`CALIBRATION_KEYS` is accepted: ``detector``
     ``yolox`` or ``yolov5``, ``zoom`` a
     number in ``1.0..2.0``, ``zoom_center`` two numbers in ``0..1``, ``gain`` an
-    integer in ``64..2540``, ``exposure`` one of :data:`EXPOSURE_CHOICES` and
-    ``saturation`` an integer in ``0..255``.
+    integer in ``64..2540``, ``exposure`` one of :data:`EXPOSURE_CHOICES`,
+    ``saturation`` an integer in ``0..255`` and ``rotation`` one of
+    :data:`~cpsa.config.ROTATIONS`.
 
     Raises:
         ValueError: With a short reason for the client, on an empty payload, an
@@ -249,6 +262,11 @@ def parse_update(data: object) -> dict[str, Any]:
         update["exposure"] = _whole(exposure)
     if "saturation" in data:
         update["saturation"] = _integer(data["saturation"], "saturation", *SATURATION_RANGE)
+    if "rotation" in data:
+        rotation = _whole(data["rotation"])
+        if rotation not in ROTATIONS:
+            raise ValueError(f"rotation must be {', '.join(str(r) for r in ROTATIONS)}")
+        update["rotation"] = rotation
     for key in THRESHOLD_KEYS:
         if key in data:
             update[key] = _number(data[key], key, *THRESHOLD_RANGE)

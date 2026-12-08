@@ -1,0 +1,251 @@
+/*
+ * The operator drawer (debug mode): a solid panel docked to the right edge,
+ * under the top bar, over ARI's pane and never over the camera. A header, one
+ * row of tabs, the scrolling body of the selected tab and a footer.
+ *
+ * Solid background, no backdrop-filter: blurring over the live video and the
+ * WebGL sphere would cost frames.
+ */
+
+.operator-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  min-height: 2.5rem;
+  padding: 0.3em 0.95em 0.3em 0.75em;
+  border: 1px solid var(--rim-strong);
+  border-radius: var(--control-radius, 999px);
+  background: var(--glass);
+  color: var(--starlight);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.operator-toggle:hover,
+.operator-toggle[aria-expanded="true"] {
+  border-color: var(--ion);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ion) 40%, transparent);
+}
+
+.drawer {
+  position: fixed;
+  top: calc(clamp(12px, 1.6vh, 28px) + clamp(44px, 5.4vh, 64px) + 10px);
+  right: var(--gutter);
+  bottom: var(--gutter);
+  z-index: 40;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  width: min(30rem, calc(100vw - 2 * var(--gutter)));
+  border: 1px solid var(--rim-strong);
+  border-radius: var(--radius);
+  background: var(--void-raised);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ion) 12%, transparent),
+    0 0 40px -8px color-mix(in srgb, var(--violet) 55%, transparent),
+    0 30px 80px -20px rgba(0, 0, 0, 0.8);
+  color: var(--starlight);
+  font-size: 0.95rem;
+  overflow: hidden;
+  animation: drawer-in 220ms var(--ease-out);
+}
+
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 0.9rem 0.6rem 1.25rem;
+}
+
+.drawer-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: calc(1.25rem * var(--display-scale, 1));
+  font-weight: 500;
+  color: var(--accent-text, var(--starlight));
+}
+
+.drawer-close {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--control-radius, 999px);
+  background: transparent;
+  color: var(--haze);
+  cursor: pointer;
+}
+
+.drawer-close:hover {
+  border-color: var(--rim-strong);
+  color: var(--starlight);
+}
+
+/* One row of tabs: the selected one is a lit tube, the others unlit glass. */
+.drawer-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 1rem;
+  padding: 4px;
+  border: 1px solid var(--rim);
+  border-radius: var(--control-radius, 999px);
+  background: var(--void);
+}
+
+.drawer-tab {
+  min-height: 2.5rem;
+  padding: 0.3rem 0.4rem;
+  border: 0;
+  border-radius: var(--control-radius, 999px);
+  background: transparent;
+  color: var(--haze);
+  font: inherit;
+  font-size: 0.92em;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    color 160ms ease,
+    background 160ms ease;
+}
+
+.drawer-tab:hover {
+  color: var(--starlight);
+}
+
+.drawer-tab[aria-selected="true"] {
+  background: color-mix(in srgb, var(--plasma) 16%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--plasma),
+    0 0 12px color-mix(in srgb, var(--plasma) 45%, transparent);
+  color: var(--starlight);
+}
+
+.drawer-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.drawer-panel {
+  padding: 1.2rem 1.25rem 0.6rem;
+}
+
+.drawer-panel:focus-visible {
+  outline: 2px solid var(--ion);
+  outline-offset: -4px;
+}
+
+/* The voice service is not answering: say so instead of an empty tab. */
+.drawer-panel[data-tab="voice"]:has(> .voice-picker[hidden])::before {
+  content: "Il catalogo delle voci non risponde: ARI parla con la voce predefinita.";
+  color: var(--dim);
+}
+
+.drawer-footer {
+  padding: 0.8rem 1.25rem 1rem;
+  border-top: 1px solid var(--rim);
+}
+
+.drawer-tab:focus-visible,
+.drawer-close:focus-visible,
+.operator-toggle:focus-visible {
+  outline: 2px solid var(--ion);
+  outline-offset: 2px;
+}
+
+/* The look: one card per theme, its tubes as a swatch. */
+.theme-choices {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.theme-choice {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 0.9rem;
+  align-items: center;
+  min-height: 4rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--rim);
+  border-radius: var(--control-radius, 0.75rem);
+  background: var(--glass);
+  color: var(--haze);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.theme-choice:hover {
+  border-color: var(--rim-strong);
+  color: var(--starlight);
+}
+
+.theme-choice[aria-pressed="true"] {
+  border-color: var(--ion);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--ion) 40%, transparent);
+  color: var(--starlight);
+}
+
+.theme-choice:focus-visible {
+  outline: 2px solid var(--ion);
+  outline-offset: 2px;
+}
+
+.theme-swatch {
+  grid-row: 1 / 3;
+  width: 3.25rem;
+  height: 2.5rem;
+  border-radius: 6px;
+}
+
+/* Each swatch shows its own theme, whatever the live one is. */
+.theme-choice[data-theme="neon"] .theme-swatch {
+  background: #140b34;
+  box-shadow:
+    inset 0 0 0 2px #ff2e88,
+    inset 0 0 0 6px #140b34,
+    inset 0 0 0 8px #2de2e6;
+}
+
+.theme-choice[data-theme="synthwave"] .theme-swatch {
+  background:
+    radial-gradient(circle at 50% 100%, #ffb347 0 30%, #ff3cac 31% 42%, transparent 43%),
+    linear-gradient(#2a0d4f, #7b1f6e);
+}
+
+.theme-choice[data-theme="arcade"] .theme-swatch {
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.45) 0 1px, transparent 1px 3px),
+    radial-gradient(circle, #39ff88 0 18%, transparent 19%),
+    #05060f;
+  box-shadow: inset 0 0 0 1px #39ff88;
+}
+
+.theme-name {
+  font-weight: 700;
+}
+
+.theme-hint {
+  color: var(--dim);
+  font-size: 0.85em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    animation: none;
+  }
+}

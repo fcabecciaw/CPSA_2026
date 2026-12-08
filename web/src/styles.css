@@ -37,10 +37,16 @@
   --haze: #b7b4dc;
   --dusk: #8682b3;
 
-  --glass: rgba(150, 140, 255, 0.07);
-  --glass-strong: rgba(150, 140, 255, 0.12);
-  --rim: rgba(190, 182, 255, 0.16);
-  --rim-strong: rgba(190, 182, 255, 0.3);
+  --glass: color-mix(in srgb, var(--tint) 7%, transparent);
+  --glass-strong: color-mix(in srgb, var(--tint) 12%, transparent);
+  --rim: color-mix(in srgb, var(--tint) 16%, transparent);
+  --rim-strong: color-mix(in srgb, var(--tint) 30%, transparent);
+
+  /* The pale tint of glass and rims, and theme knobs (themes.css). */
+  --tint: #beb6ff;
+  --accent-text: var(--starlight);
+  --display-scale: 1;
+  --control-radius: 999px;
 
   --ok: #6ee7b0;
   --warn: #ffd27a;
@@ -91,9 +97,9 @@ body {
   margin: 0;
   overflow: hidden;
   background:
-    radial-gradient(60vw 50vh at 78% 30%, rgba(122, 108, 255, 0.16), transparent 70%),
-    radial-gradient(50vw 45vh at 12% 95%, rgba(79, 214, 255, 0.07), transparent 70%),
-    radial-gradient(40vw 40vh at 95% 100%, rgba(255, 79, 216, 0.07), transparent 70%),
+    radial-gradient(60vw 50vh at 78% 30%, color-mix(in srgb, var(--violet) 16%, transparent), transparent 70%),
+    radial-gradient(50vw 45vh at 12% 95%, color-mix(in srgb, var(--ion) 7%, transparent), transparent 70%),
+    radial-gradient(40vw 40vh at 95% 100%, color-mix(in srgb, var(--plasma) 7%, transparent), transparent 70%),
     var(--void);
   color: var(--starlight);
   font-family: var(--font);
@@ -104,7 +110,7 @@ body {
 }
 
 ::selection {
-  background: rgba(122, 108, 255, 0.45);
+  background: color-mix(in srgb, var(--violet) 45%, transparent);
   color: var(--starlight);
 }
 
@@ -171,7 +177,7 @@ button {
 .wordmark {
   margin: 0;
   font-family: var(--display);
-  font-size: clamp(18px, 1.45vw, 30px);
+  font-size: calc(clamp(18px, 1.45vw, 30px) * var(--display-scale));
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.1;
@@ -213,13 +219,13 @@ button {
   border-radius: 999px;
   background: linear-gradient(
     120deg,
-    rgba(79, 214, 255, 0.32),
-    rgba(122, 108, 255, 0.4) 55%,
-    rgba(255, 79, 216, 0.32)
+    color-mix(in srgb, var(--ion) 32%, transparent),
+    color-mix(in srgb, var(--violet) 40%, transparent) 55%,
+    color-mix(in srgb, var(--plasma) 32%, transparent)
   );
   box-shadow:
-    inset 0 0 0 1px rgba(214, 208, 255, 0.35),
-    0 6px 22px -8px rgba(122, 108, 255, 0.8);
+    inset 0 0 0 1px color-mix(in srgb, var(--tint) 35%, transparent),
+    0 6px 22px -8px color-mix(in srgb, var(--violet) 80%, transparent);
   transition: transform 420ms var(--ease-out);
 }
 
@@ -275,7 +281,7 @@ button {
 
 .dot-open {
   background: var(--ok);
-  box-shadow: 0 0 0 3px rgba(110, 231, 176, 0.16);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 16%, transparent);
 }
 
 .dot-connecting,
@@ -337,7 +343,7 @@ button {
 }
 
 .mute[aria-pressed="true"] {
-  border-color: rgba(255, 210, 122, 0.45);
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
   color: var(--warn);
 }
 
@@ -349,8 +355,8 @@ button {
 }
 
 .debug-toggle[aria-pressed="true"] {
-  border-color: rgba(79, 214, 255, 0.5);
-  background: rgba(79, 214, 255, 0.1);
+  border-color: color-mix(in srgb, var(--ion) 50%, transparent);
+  background: color-mix(in srgb, var(--ion) 10%, transparent);
   color: var(--ion);
 }
 
@@ -367,7 +373,7 @@ button {
   padding: 0.6em 1.2em;
   border: 1px solid var(--rim);
   border-radius: 999px;
-  background: rgba(16, 12, 43, 0.92);
+  background: color-mix(in srgb, var(--void-raised) 92%, transparent);
   box-shadow: 0 14px 40px -12px rgba(0, 0, 0, 0.7);
   font-size: 0.9em;
   color: var(--haze);
@@ -381,12 +387,12 @@ button {
 }
 
 .notice-error {
-  border-color: rgba(255, 143, 163, 0.45);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
   color: var(--danger);
 }
 
 .notice-warn {
-  border-color: rgba(255, 210, 122, 0.4);
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
   color: var(--warn);
 }
 
@@ -405,7 +411,7 @@ button {
   min-height: 0;
 }
 
-/* --- the camera: a 4:3 screen with a thin spectrum ring ----------------- */
+/* --- the camera: a 4:3 (or, camera on its side, 3:4) screen with a thin spectrum ring --- */
 
 /* Frame and ARI's panel share one height and sit centred, like a diptych. */
 .pane-camera {
@@ -414,10 +420,11 @@ button {
   container-type: size;
 }
 
+/* --frame-w / --frame-h follow showcase.state (main.ts): a rotation turns the screen too. */
 .frame-wrap {
   position: relative;
-  width: min(100cqw, 133.333cqh);
-  aspect-ratio: 4 / 3;
+  width: min(100cqw, calc(100cqh * var(--frame-w, 640) / var(--frame-h, 480)));
+  aspect-ratio: var(--frame-w, 640) / var(--frame-h, 480);
 }
 
 .frame {
@@ -428,8 +435,8 @@ button {
   background: #020109;
   overflow: hidden;
   box-shadow:
-    0 30px 80px -30px rgba(122, 108, 255, 0.55),
-    0 10px 40px -20px rgba(79, 214, 255, 0.35);
+    0 30px 80px -30px color-mix(in srgb, var(--violet) 55%, transparent),
+    0 10px 40px -20px color-mix(in srgb, var(--ion) 35%, transparent);
 }
 
 .frame::after {
@@ -484,7 +491,7 @@ button {
     inset 0 0 0 1px var(--rim-strong),
     0 10px 30px -12px rgba(0, 0, 0, 0.9);
   font-family: var(--display);
-  font-size: clamp(14px, 1.1vw, 23px);
+  font-size: calc(clamp(14px, 1.1vw, 23px) * var(--display-scale));
   font-weight: 500;
   letter-spacing: -0.005em;
   line-height: 1.1;
@@ -501,7 +508,7 @@ button {
   margin-right: 0.55em;
   border-radius: 50%;
   background: var(--plasma);
-  box-shadow: 0 0 0 0.18em rgba(255, 79, 216, 0.22);
+  box-shadow: 0 0 0 0.18em color-mix(in srgb, var(--plasma) 22%, transparent);
   vertical-align: 0.12em;
 }
 
@@ -513,7 +520,7 @@ button {
   padding: 0.15em 0.55em;
   border: 1px solid var(--rim);
   border-radius: 6px;
-  background: rgba(7, 6, 26, 0.7);
+  background: color-mix(in srgb, var(--void) 70%, transparent);
   font-family: var(--mono);
   font-size: 0.78em;
   color: var(--haze);
@@ -531,9 +538,9 @@ button {
   border: 1px solid var(--rim);
   border-radius: var(--radius);
   background:
-    radial-gradient(70% 55% at 50% 40%, rgba(122, 108, 255, 0.2), transparent 72%),
-    radial-gradient(60% 40% at 50% 100%, rgba(255, 79, 216, 0.08), transparent 70%),
-    linear-gradient(180deg, rgba(150, 140, 255, 0.07), rgba(16, 12, 43, 0.5));
+    radial-gradient(70% 55% at 50% 40%, color-mix(in srgb, var(--violet) 20%, transparent), transparent 72%),
+    radial-gradient(60% 40% at 50% 100%, color-mix(in srgb, var(--plasma) 8%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--tint) 7%, transparent), color-mix(in srgb, var(--void-raised) 50%, transparent));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
     0 30px 80px -40px rgba(0, 0, 0, 0.8);
@@ -568,13 +575,74 @@ button {
   height: 100%;
 }
 
-.hologram-avatar[data-status="nogl"]::after {
-  content: "Sfera non disponibile";
-  position: absolute;
-  inset: 0;
+/*
+ * No WebGL (hardware acceleration off, GPU blocklisted): ARI keeps a face as
+ * a CSS orb that breathes, pulses while speaking and takes the expression's
+ * tint. Visitors see no error; debug mode names the cause for the operator.
+ */
+.hologram-avatar[data-status="nogl"] {
+  --orb-core: var(--ion);
+  --orb-edge: var(--violet);
+  --orb-period: 4.8s;
+  container-type: size;
   display: grid;
   place-items: center;
+}
+
+.hologram-avatar[data-status="nogl"]::before {
+  content: "";
+  width: min(58cqw, 58cqh, 360px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 38% 34%, color-mix(in srgb, var(--starlight) 55%, transparent), transparent 22%),
+    radial-gradient(circle at 50% 50%, var(--orb-core), var(--orb-edge) 58%, transparent 72%);
+  box-shadow:
+    0 0 60px 6px color-mix(in srgb, var(--orb-core) 40%, transparent),
+    0 0 140px 30px color-mix(in srgb, var(--orb-edge) 22%, transparent);
+  opacity: 0.85;
+  animation: orb-breathe var(--orb-period) ease-in-out infinite;
+  transition: opacity 600ms var(--ease-out);
+}
+
+.hologram-avatar[data-status="nogl"].avatar-speaking {
+  --orb-period: 0.9s;
+}
+
+.hologram-avatar[data-status="nogl"][data-expression="happy"] {
+  --orb-core: var(--plasma);
+}
+
+.hologram-avatar[data-status="nogl"][data-expression="surprised"] {
+  --orb-core: var(--starlight);
+}
+
+.hologram-avatar[data-status="nogl"][data-expression="worried"] {
+  --orb-core: var(--warn);
+}
+
+.hologram-avatar[data-status="nogl"][data-expression="sleepy"]::before {
+  opacity: 0.45;
+}
+
+[data-ui="debug"] .hologram-avatar[data-status="nogl"]::after {
+  content: "WebGL non disponibile: attiva l’accelerazione hardware del browser";
+  position: absolute;
+  inset: auto 0 0.5em;
+  font-size: 0.8em;
+  text-align: center;
   color: var(--dusk);
+}
+
+@keyframes orb-breathe {
+  0%,
+  100% {
+    transform: scale(0.94);
+  }
+
+  50% {
+    transform: scale(1.04);
+  }
 }
 
 /* Under the sphere, never over it: only the voice gate shows here. */
@@ -591,7 +659,7 @@ button {
 .hologram-id {
   margin: 0;
   font-family: var(--display);
-  font-size: clamp(14px, 0.95vw, 19px);
+  font-size: calc(clamp(14px, 0.95vw, 19px) * var(--display-scale));
   font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--ion);
@@ -618,14 +686,14 @@ button {
   padding: 0.75em 1.6em;
   border: 0;
   border-radius: 999px;
-  background: linear-gradient(120deg, rgba(79, 214, 255, 0.22), rgba(122, 108, 255, 0.3));
+  background: linear-gradient(120deg, color-mix(in srgb, var(--ion) 22%, transparent), color-mix(in srgb, var(--violet) 30%, transparent));
   color: var(--starlight);
   font-size: clamp(16px, 1.2vw, 24px);
   font-weight: 600;
   cursor: pointer;
   box-shadow:
-    inset 0 0 0 1px rgba(214, 208, 255, 0.45),
-    0 12px 34px -12px rgba(122, 108, 255, 0.9);
+    inset 0 0 0 1px color-mix(in srgb, var(--tint) 45%, transparent),
+    0 12px 34px -12px color-mix(in srgb, var(--violet) 90%, transparent);
   transition: background 200ms ease;
 }
 
@@ -633,7 +701,7 @@ button {
   content: "";
   position: absolute;
   inset: -6px;
-  border: 1px solid rgba(79, 214, 255, 0.5);
+  border: 1px solid color-mix(in srgb, var(--ion) 50%, transparent);
   border-radius: inherit;
   opacity: 0;
   animation: gate-ring 2.6s var(--ease-out) infinite;
@@ -641,7 +709,7 @@ button {
 }
 
 .voice-gate:hover {
-  background: linear-gradient(120deg, rgba(79, 214, 255, 0.32), rgba(122, 108, 255, 0.42));
+  background: linear-gradient(120deg, color-mix(in srgb, var(--ion) 32%, transparent), color-mix(in srgb, var(--violet) 42%, transparent));
 }
 
 @keyframes gate-ring {
@@ -678,7 +746,7 @@ button {
   text-align: center;
   text-wrap: balance;
   color: var(--starlight);
-  text-shadow: 0 2px 18px rgba(7, 6, 26, 0.9);
+  text-shadow: 0 2px 18px color-mix(in srgb, var(--void) 90%, transparent);
   transition:
     opacity 420ms var(--ease-out),
     transform 420ms var(--ease-out),
@@ -783,8 +851,19 @@ button {
   border-radius: calc(var(--radius) * 0.7);
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 50% 120%, rgba(122, 108, 255, 0.2), transparent 62%),
-    rgba(7, 6, 26, 0.45);
+    radial-gradient(ellipse at 50% 120%, color-mix(in srgb, var(--violet) 20%, transparent), transparent 62%),
+    color-mix(in srgb, var(--void) 45%, transparent);
+}
+
+.room-view[data-status="nogl"]::after {
+  content: "Vista 3D non disponibile: attiva l’accelerazione hardware del browser";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1em;
+  text-align: center;
+  color: var(--dusk);
 }
 
 .room-canvas {
@@ -801,9 +880,9 @@ button {
   z-index: 2;
   margin: 0;
   padding: 0.5em 1.2em;
-  border: 1px solid rgba(79, 214, 255, 0.4);
+  border: 1px solid color-mix(in srgb, var(--ion) 40%, transparent);
   border-radius: 999px;
-  background: rgba(7, 6, 26, 0.9);
+  background: color-mix(in srgb, var(--void) 90%, transparent);
   color: var(--ion);
   font-size: 0.95em;
   white-space: nowrap;
@@ -957,7 +1036,7 @@ button {
   grid-column: 1 / -1;
   height: 4px;
   border-radius: 999px;
-  background: rgba(190, 182, 255, 0.12);
+  background: color-mix(in srgb, var(--tint) 12%, transparent);
   overflow: hidden;
 }
 
@@ -1070,7 +1149,8 @@ button {
   .dot-connecting,
   .dot-reconnecting,
   .view-switching,
-  .voice-gate::before {
+  .voice-gate::before,
+  .hologram-avatar[data-status="nogl"]::before {
     animation: none;
   }
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +41,8 @@ def test_a_calibration_lands_in_the_model_and_camera_sections_only() -> None:
     assert config.model.path == SHIPPED.model.path
     assert config.camera.white_balance == SHIPPED.camera.white_balance
     assert config.tracker == SHIPPED.tracker
+    assert config.camera.rotation == 0
+    assert replace(tuned, rotation=270).applied_to(SHIPPED).camera.rotation == 270
 
 
 def test_any_subset_is_accepted_and_normalized() -> None:
@@ -56,6 +59,8 @@ def test_any_subset_is_accepted_and_normalized() -> None:
         "exposure": 100,
         "saturation": 255,
     }
+    assert parse_update({"rotation": 90}) == {"rotation": 90}
+    assert parse_update({"rotation": 270.0}) == {"rotation": 270}
 
 
 @pytest.mark.parametrize(
@@ -77,6 +82,9 @@ def test_any_subset_is_accepted_and_normalized() -> None:
         {"exposure": "100"},
         {"saturation": -1},
         {"saturation": None},
+        {"rotation": 180},
+        {"rotation": "90"},
+        {"rotation": True},
         {"zoom": 1.2, "white_balance": 4000},
     ],
 )

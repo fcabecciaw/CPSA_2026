@@ -334,6 +334,8 @@ class Pipeline:
         self._last_objects: list[protocol.ShowcaseObject] = []
         """The objects last decoded from the DPU; a skipped frame publishes them."""
         self._stabilizer = KeypointStabilizer(config.movenet.smoothing)
+        self._geometry: tuple[int, int] | None = None
+        """``(width, height)`` of the last analysed frame; a live rotation changes it."""
         self._lock = threading.Lock()
         self._slot = _LatestSlot()
         self._stop = threading.Event()
@@ -663,6 +665,22 @@ class Pipeline:
         if runner is None:
             return None
         self._frame_error = False
+
+        geometry = (frame.width, frame.height)
+        if geometry != self._geometry:
+            if self._geometry is not None:
+                # A live rotation turned the frame: the frame in flight is
+                # finished in its own geometry, then the tracks, the still
+                # gate's reference and the keypoints start again in the new one.
+                self._finish_quietly(pending)
+                pending = None
+                with self._lock:
+                    self._tracker.reset()
+                    self._reset_still()
+                    self._stabilizer.reset()
+                    # The dashboard learns the new geometry from the next state.
+                    self._last_state = 0.0
+            self._geometry = geometry
 
         started = time.perf_counter()
         rgb = frame.decode()

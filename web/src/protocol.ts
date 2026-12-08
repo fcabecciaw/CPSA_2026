@@ -52,11 +52,15 @@ export interface StatusPayload {
 export const DETECTORS = ["yolox", "yolov5"] as const;
 export type DetectorName = (typeof DETECTORS)[number];
 
+/** `calibration.set rotation`: degrees clockwise; 0 landscape, 90 and 270 portrait. */
+export const ROTATIONS = [0, 90, 270] as const;
+export type Rotation = (typeof ROTATIONS)[number];
+
 /**
  * The values of the "Calibrazione" panel: the object detector (YOLOX-nano or
  * YOLOv5-nano), the YOLOX centre crop (`zoom` 1.0–2.0, `zoom_center` [x, y] in
- * 0–1 of the mirrored frame) and the camera's gain, exposure (100 = 1/100 s,
- * 200 = 1/50 s) and saturation.
+ * 0–1 of the mirrored frame), the camera's gain, exposure (100 = 1/100 s,
+ * 200 = 1/50 s) and saturation, and the frame rotation.
  */
 export interface CalibrationValues {
   detector: DetectorName;
@@ -65,6 +69,8 @@ export interface CalibrationValues {
   gain: number;
   exposure: number;
   saturation: number;
+  /** Frame rotation for a camera mounted on its side (portrait at 90 and 270). */
+  rotation: Rotation;
   /** Threshold of the `person` class (0.10–0.90). */
   person_conf: number;
   /** Loosest held object (bottle, cup, cell phone, book); the others keep their offset. */
@@ -336,6 +342,7 @@ function parseCalibration(value: unknown): CalibrationStatus | null {
       gain: reqNumber(data, "gain"),
       exposure: reqNumber(data, "exposure"),
       saturation: reqNumber(data, "saturation"),
+      rotation: rotationValue(data.rotation),
       person_conf: reqNumber(data, "person_conf"),
       held_conf: reqNumber(data, "held_conf"),
       object_conf: reqNumber(data, "object_conf"),
@@ -452,6 +459,17 @@ function numberValue(value: unknown, what: string): number {
     throw new PayloadError(`${what}: atteso un numero finito`);
   }
   return value;
+}
+
+/** `status.calibration.rotation`; a board without the key runs landscape. */
+function rotationValue(value: unknown): Rotation {
+  if (value === undefined) {
+    return 0;
+  }
+  if (!(ROTATIONS as readonly unknown[]).includes(value)) {
+    throw new PayloadError(`rotation: valore ${String(value)} non ammesso`);
+  }
+  return value as Rotation;
 }
 
 function enumValue<T extends string>(value: unknown, allowed: readonly T[], what: string): T {

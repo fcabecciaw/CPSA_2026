@@ -39,6 +39,7 @@ import yaml
 __all__ = [
     "LABEL_LANGUAGES",
     "LOG_LEVELS",
+    "ROTATIONS",
     "WHITE_BALANCE_AUTO",
     "ZOOM_RANGE",
     "CameraConfig",
@@ -74,6 +75,9 @@ BACKLIGHT_COMPENSATION_RANGE = (0, 4)
 
 SATURATION_RANGE = (0, 255)
 """V4L2 ``saturation`` range of the F200 RGB node; the camera default is 128."""
+
+ROTATIONS = (0, 90, 270)
+"""Values of ``camera.rotation``, in degrees clockwise: landscape and the two portraits."""
 
 
 ZOOM_RANGE = (1.0, 2.0)
@@ -119,6 +123,10 @@ class CameraConfig:
     at every open: the ISP's own automatic adjustments are what made the booth
     image drift.
 
+    ``rotation`` turns every frame clockwise by 0, 90 or 270 degrees after the
+    mirror, for a camera mounted on its side: 90 and 270 give a portrait frame of
+    ``height x width`` pixels, which keeps a standing person whole for MoveNet.
+
     ``replay_dir`` replaces the V4L2 node with :class:`cpsa.camera.ReplayCamera`,
     which loops the images of that directory at ``fps``: the fps of the whole
     app is then measurable on the board with nobody in front of the camera.
@@ -139,6 +147,7 @@ class CameraConfig:
     saturation: int
     power_line_hz: int
     mirror: bool = True
+    rotation: int = 0
     replay_dir: Path | None = None
     replay_hold_frames: int = 6
     replay_jitter_px: int = 2
@@ -383,6 +392,7 @@ def _camera_config(camera: _Section) -> CameraConfig:
         saturation=camera.integer("saturation", *SATURATION_RANGE),
         power_line_hz=camera.power_line_hz("power_line_hz"),
         mirror=camera.optional_boolean("mirror", True),
+        rotation=camera.rotation("rotation"),
         replay_dir=_optional_path(camera, "replay_dir"),
         replay_hold_frames=camera.optional_integer("replay_hold_frames", 6, 1, 600),
         replay_jitter_px=camera.optional_integer("replay_jitter_px", 2, 0, 64),
@@ -665,6 +675,15 @@ class _Section:
         value = self.integer(name, 2, 16384)
         if value % 2:
             raise ConfigError(self._key(name), "expected an even integer")
+        return value
+
+    def rotation(self, name: str) -> int:
+        """Return the optional rotation at ``name`` (one of :data:`ROTATIONS`), or 0."""
+        if name not in self._data:
+            return 0
+        value = self._get(name)
+        if isinstance(value, bool) or not isinstance(value, int) or value not in ROTATIONS:
+            raise ConfigError(self._key(name), "expected 0, 90 or 270")
         return value
 
     def power_line_hz(self, name: str) -> int:

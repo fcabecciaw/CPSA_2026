@@ -16,6 +16,7 @@ import { AttractView, type LiveNumbers } from "./attract";
 import { AvatarView } from "./avatar";
 import { CalibrationPanel } from "./calibrationpanel";
 import { byId } from "./dom";
+import { OperatorDrawer } from "./drawer";
 import { FaceCueTracker } from "./facepipeline";
 import { formatNumber } from "./labels";
 import { MetricsTracker } from "./metrics";
@@ -23,8 +24,9 @@ import { ShowcaseView } from "./showcase";
 import { RoomView } from "./room";
 import { DashboardStore } from "./state";
 import { Subtitles } from "./subtitles";
+import { ThemePicker, applyTheme, initialTheme } from "./theme";
 import { SHOW_BRAND_LINE } from "./uiconfig";
-import { UiModeController } from "./uimode";
+import { UiModeController, defaultUiStorage } from "./uimode";
 import { FIXED_VOICE, VoiceEngine, voiceAudioNode } from "./voice";
 import { attachVoicePicker } from "./voicepicker";
 import { collectElements, renderAll, renderConnection, renderMetrics, renderNotice } from "./views";
@@ -32,6 +34,9 @@ import type { PoseStatePayload } from "./protocol";
 import { VideoFeed, type VideoSource } from "./video";
 
 const params = new URLSearchParams(window.location.search);
+// The look first, before anything paints: `?theme=`, then the stored choice.
+const theme = initialTheme(window.location.search, defaultUiStorage());
+applyTheme(theme);
 
 const elements = collectElements();
 const store = new DashboardStore();
@@ -96,23 +101,45 @@ new UiModeController({
   params,
 });
 /**
- * Debug "Calibrazione" (button or `c`): YOLOX zoom/centre and the camera image,
- * applied live on the board and stored there; the dashed outline on the video
- * shows the crop while the card is open.
+ * Debug operator drawer ("Pannello" or `c`): one tab at a time for the board
+ * calibration (applied live and stored there), ARI's voice and the look.
  */
+const drawer = new OperatorDrawer({
+  toggle: byId<HTMLButtonElement>("operator-toggle"),
+  root: byId("operator-drawer"),
+  tabs: [
+    { id: "model", label: "Modello" },
+    { id: "thresholds", label: "Soglie" },
+    { id: "image", label: "Immagine" },
+    { id: "voice", label: "Voce" },
+    { id: "look", label: "Aspetto" },
+  ],
+  footerTabs: ["model", "thresholds", "image"],
+  isDebug: () => document.documentElement.dataset.ui === "debug",
+  // The dashed outline on the video shows the YOLOX crop while the drawer is open.
+  onOpenChange: (open) => calibration.setOpen(open),
+});
 const calibration = new CalibrationPanel({
-  root: byId("calibration"),
+  mount: {
+    analysis: drawer.panel("model"),
+    thresholds: drawer.panel("thresholds"),
+    image: drawer.panel("image"),
+    footer: drawer.footer,
+  },
   rect: byId("analysis-rect"),
   frame: videoImage.parentElement ?? videoImage,
   send: (values) => client.setCalibration(values),
   reset: () => client.resetCalibration(),
-  isDebug: () => document.documentElement.dataset.ui === "debug",
   // "Distanza persone": the laptop-side presence gate, live and in localStorage.
   presence: { get: presenceThresholds, set: (next) => setPresenceThresholds(next) },
 });
-if (params.get("calibration") === "1") {
-  // `?debug=1&calibration=1`: open the card at load (screenshots, calibration day).
-  calibration.setOpen(true);
+new ThemePicker({ root: drawer.panel("look"), current: theme, storage: defaultUiStorage() });
+const drawerAtLoad = params.get("calibration");
+if (drawerAtLoad !== null) {
+  // `?debug=1&calibration=1` opens the drawer at load (screenshots, calibration
+  // day); `calibration=image` (or another tab id) opens it on that tab.
+  drawer.select(drawerAtLoad);
+  drawer.setOpen(true);
 }
 // `?voice=1` marks this tab as the speaking one; the click gate still applies.
 const voice = new VoiceEngine({
@@ -122,7 +149,7 @@ const voice = new VoiceEngine({
   onStatusChange: () => renderVoice(),
 });
 // The voice picker keeps its own module: see `voicepicker.ts`.
-attachVoicePicker(byId("voice-picker"), voice);
+attachVoicePicker(drawer.panel("voice"), voice);
 
 const voiceBadge = byId("voice-badge");
 const voiceGate = byId<HTMLButtonElement>("voice-gate");
@@ -189,6 +216,17 @@ let expression: Expression = "neutral";
 let bubbleTimer: number | null = null;
 let frameWidth = 640;
 let frameHeight = 480;
+
+/** The analysed frame's size; the video screen takes its shape (portrait after a rotation). */
+function setFrameSize(width: number, height: number): void {
+  if (width === frameWidth && height === frameHeight) {
+    return;
+  }
+  frameWidth = width;
+  frameHeight = height;
+  document.documentElement.style.setProperty("--frame-w", String(width));
+  document.documentElement.style.setProperty("--frame-h", String(height));
+}
 let lastActivityAt = Date.now();
 let lastPose: PoseStatePayload | null = null;
 let lastPoseAt = 0;
@@ -508,8 +546,7 @@ async function boot(): Promise<void> {
         if (message.type === "showcase.state") {
           metrics.showcase(message.data);
           calibration.setFrameSize(message.data.width, message.data.height);
-          frameWidth = message.data.width;
-          frameHeight = message.data.height;
+          setFrameSize(message.data.width, message.data.height);
           if (message.data.objects.length > 0) {
             lastActivityAt = now;
           }
@@ -518,8 +555,7 @@ async function boot(): Promise<void> {
         }
         if (message.type === "pose.state") {
           lastActivityAt = now;
-          frameWidth = message.data.width;
-          frameHeight = message.data.height;
+          setFrameSize(message.data.width, message.data.height);
           lastPose = message.data;
           lastPoseAt = now;
           mind.onPose(message.data, now);

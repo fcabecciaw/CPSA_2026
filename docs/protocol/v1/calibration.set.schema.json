@@ -47,6 +47,14 @@
       "maximum": 255,
       "description": "V4L2 saturation of the RGB camera."
     },
+    "rotation": {
+      "enum": [
+        0,
+        90,
+        270
+      ],
+      "description": "Frame rotation in degrees clockwise, applied after the mirror: 0 landscape, 90 or 270 portrait (a camera mounted on its side). From the next frame on, the frame and the stream are height x width."
+    },
     "person_conf": {
       "type": "number",
       "minimum": 0.1,
@@ -68,5 +76,5 @@
   },
   "minProperties": 1,
   "additionalProperties": false,
-  "description": "Any non-empty subset of the values (detector, zoom, camera image, detection thresholds). The thresholds reach the active detector on the next frame, with no reload. Process A applies the zoom to the next frame and the camera controls to the open stream, and stores the accepted values in ~/cpsa/config/calibration.json as overrides of config/showcase.yaml. A value out of range or an unknown key is error bad_command and nothing changes."
+  "description": "Any non-empty subset of the values (detector, zoom, camera image, rotation, detection thresholds). The thresholds reach the active detector on the next frame, with no reload. Process A applies the zoom to the next frame and the camera controls to the open stream, and stores the accepted values in ~/cpsa/config/calibration.json as overrides of config/showcase.yaml. A value out of range or an unknown key is error bad_command and nothing changes."
 }

@@ -54,6 +54,7 @@ __all__ = [
     "VideoFrame",
     "VideoNode",
     "list_video_nodes",
+    "oriented_size",
     "resolve_device",
     "select_video_node",
     "yuyv_to_rgb",
@@ -221,8 +222,22 @@ def resolve_device(
     return node.path
 
 
-def yuyv_to_rgb(data: bytes, width: int, height: int, *, mirror: bool = False) -> NDArray[np.uint8]:
-    """Convert one packed YUYV frame to an ``(height, width, 3)`` RGB uint8 array.
+_ROTATE_CODES = {90: cv2.ROTATE_90_CLOCKWISE, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}
+"""``cv2.rotate`` code of each portrait ``camera.rotation``."""
+
+
+def oriented_size(width: int, height: int, rotation: int) -> tuple[int, int]:
+    """Return the ``(width, height)`` of a ``width x height`` frame turned by ``rotation``."""
+    return (height, width) if rotation in _ROTATE_CODES else (width, height)
+
+
+def yuyv_to_rgb(
+    data: bytes, width: int, height: int, *, mirror: bool = False, rotation: int = 0
+) -> NDArray[np.uint8]:
+    """Convert one packed YUYV frame to an RGB uint8 array.
+
+    The result is ``(height, width, 3)``, or ``(width, height, 3)`` when
+    ``rotation`` (degrees clockwise, applied after the mirror) is 90 or 270.
 
     ``cv2.cvtColor`` is the conversion the showcase uses: about an order of
     magnitude faster than the NumPy BT.601 path it replaces on the KV260, where
@@ -244,6 +259,12 @@ def yuyv_to_rgb(data: bytes, width: int, height: int, *, mirror: bool = False) -
         # frame before detection keeps the drawn labels readable and makes
         # every coordinate (boxes, keypoints, gaze) match what the screen shows.
         converted = cv2.flip(converted, 1)
+    code = _ROTATE_CODES.get(rotation)
+    if code is not None:
+        # A camera mounted on its side: one more pass over the frame. A rotation
+        # of a mirrored image is still a mirror, so the order with the flip only
+        # decides which of the two portraits is 90 and which is 270.
+        converted = cv2.rotate(converted, code)
     return np.asarray(converted, dtype=np.uint8)
 
 
@@ -465,15 +486,17 @@ class UvcCamera:
         gain: int | None = None,
         exposure: int | None = None,
         saturation: int | None = None,
+        rotation: int | None = None,
     ) -> None:
-        """Change gain, exposure or saturation of the running stream (live calibration).
+        """Change gain, exposure, saturation or rotation of the running stream (live calibration).
 
         The values replace those of :attr:`config`, so a re-open after a
         re-plug keeps them; on an open stream only the controls whose value
         changed are written, through the same V4L2 ``set_control`` the start
         uses. The capture thread is not involved: the caller runs this off the
         frame loop (the pipeline's calibration worker), as a UVC control
-        transfer can take a few milliseconds.
+        transfer can take a few milliseconds. ``rotation`` is not a V4L2
+        control: the next frame is decoded with it.
 
         Raises:
             CameraError: If the stream rejects a control.
@@ -493,6 +516,7 @@ class UvcCamera:
                 gain=changes.get("gain", previous.gain),
                 exposure=changes.get("exposure", previous.exposure),
                 saturation=changes.get("saturation", previous.saturation),
+                rotation=previous.rotation if rotation is None else int(rotation),
             )
             stream = self._stream if self._running else None
             if stream is None:
@@ -556,15 +580,16 @@ class UvcCamera:
     def _frame(self, seq: int, captured: _Captured) -> VideoFrame:
         timestamp = captured.ts if captured.monotonic else self._fallback_timestamp()
         data = captured.data
-        width = self._config.width
-        height = self._config.height
-        mirror = self._config.mirror
+        config = self._config
+        width, height = config.width, config.height
+        mirror, rotation = config.mirror, config.rotation
+        frame_width, frame_height = oriented_size(width, height, rotation)
         return VideoFrame(
             seq=seq,
             t=timestamp,
-            width=width,
-            height=height,
-            decode=lambda: yuyv_to_rgb(data, width, height, mirror=mirror),
+            width=frame_width,
+            height=frame_height,
+            decode=lambda: yuyv_to_rgb(data, width, height, mirror=mirror, rotation=rotation),
         )
 
     def _fallback_timestamp(self) -> float:
@@ -641,6 +666,10 @@ def _replay_offset(seq: int, jitter: int) -> tuple[int, int]:
 def _load_replay_frames(config: CameraConfig) -> tuple[NDArray[np.uint8], ...]:
     """Decode, mirror, letterbox and pad the images of ``config.replay_dir``.
 
+    The canvas follows ``config.rotation``: a portrait rotation letterboxes the
+    photos into a ``height x width`` frame. Photos are upright already, so they
+    are never turned.
+
     Raises:
         CameraError: If the directory is missing or holds no usable image.
     """
@@ -651,6 +680,7 @@ def _load_replay_frames(config: CameraConfig) -> tuple[NDArray[np.uint8], ...]:
     paths = replay_images(directory)
     if not paths:
         raise CameraError(f"{directory}: no {'/'.join(REPLAY_SUFFIXES)} images to replay")
+    size = oriented_size(config.width, config.height, config.rotation)
     frames: list[NDArray[np.uint8]] = []
     for path in paths:
         bgr = cv2.imread(str(path), cv2.IMREAD_COLOR)
@@ -660,7 +690,7 @@ def _load_replay_frames(config: CameraConfig) -> tuple[NDArray[np.uint8], ...]:
         rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
         if config.mirror:
             rgb = cv2.flip(rgb, 1)
-        letterboxed = _letterbox_rgb(np.asarray(rgb, dtype=np.uint8), config.width, config.height)
+        letterboxed = _letterbox_rgb(np.asarray(rgb, dtype=np.uint8), *size)
         frames.append(_pad_for_jitter(letterboxed, config.replay_jitter_px))
     if not frames:
         raise CameraError(f"{directory}: no replay image could be decoded")
@@ -717,6 +747,34 @@ class ReplayCamera:
         """How many images are being looped."""
         return len(self._frames)
 
+    def set_controls(
+        self,
+        *,
+        gain: int | None = None,
+        exposure: int | None = None,
+        saturation: int | None = None,
+        rotation: int | None = None,
+    ) -> None:
+        """Follow a live ``rotation``; the photos have no V4L2 controls to change.
+
+        A new rotation letterboxes the images again into the new geometry, on
+        the caller's thread (the pipeline's calibration worker).
+
+        Raises:
+            CameraError: If the images can no longer be loaded.
+        """
+
+        del gain, exposure, saturation  # V4L2 controls: nothing to apply to photos
+        if rotation is None or int(rotation) == self._config.rotation:
+            return
+        with self._lifecycle:
+            config = replace(self._config, rotation=int(rotation))
+            if self._running:
+                # Under the lifecycle lock, so a start or stop cannot interleave;
+                # a failed load leaves the running images and the config as they were.
+                self._frames = _load_replay_frames(config)
+            self._config = config
+
     def start(
         self,
         on_frame: Callable[[VideoFrame], None],
@@ -769,8 +827,7 @@ class ReplayCamera:
         on_error: Callable[[Exception], None] | None,
     ) -> None:
         """Deliver one frame per period, holding each image for a few frames."""
-        frames = self._frames
-        if not frames:  # pragma: no cover - start always loads them
+        if not self._frames:  # pragma: no cover - start always loads them
             return
         period = 1.0 / self._config.fps
         hold = max(1, self._config.replay_hold_frames)
@@ -783,6 +840,8 @@ class ReplayCamera:
                 if now < due:
                     self._stop.wait(min(due - now, period))
                     continue
+                # Read each time: a live rotation replaces the letterboxed images.
+                frames = self._frames
                 image = frames[(seq // hold) % len(frames)]
                 dy, dx = _replay_offset(seq, jitter)
                 on_frame(self._frame(seq, image, dy, dx))
@@ -810,11 +869,12 @@ class ReplayCamera:
         dx: int,
     ) -> VideoFrame:
         """Build one frame whose decode is the shifted view of the padded image."""
-        height = self._config.height
-        width = self._config.width
         # ``image`` is padded by the jitter, so the view starts at the pad and
-        # never uses a negative slice index.
+        # never uses a negative slice index. Its own shape gives the geometry, so
+        # a frame stays consistent while a rotation swaps the images.
         pad = max(0, self._config.replay_jitter_px)
+        height = image.shape[0] - 2 * pad
+        width = image.shape[1] - 2 * pad
         top = pad + dy
         left = pad + dx
 

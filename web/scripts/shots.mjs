@@ -15,7 +15,7 @@
  * `?mock=1`, `expression`, `mouth`, `gaze=left|right|up`, `presence`,
  * `view=skeleton`, `attract=0` (skip "Come funziona"), `scene=N` (pin one of its
  * scenes), `debug=1|0` (presentation or debug mode for that load),
- * `calibration=1` (the debug "Calibrazione" card open) and `bench=1`. `--suffix` appends the viewport (`-1280x720`) to the file names.
+ * `calibration=1` (the debug operator drawer open; `calibration=image`, `voice`, `look`… on that tab) and `bench=1`. `--suffix` appends the viewport (`-1280x720`) to the file names.
  */
 
 import { spawn } from "node:child_process";
