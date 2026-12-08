@@ -12,6 +12,7 @@ const YAML: CalibrationValues = {
   gain: 200,
   exposure: 100,
   saturation: 110,
+  rotation: 0,
   person_conf: 0.4,
   held_conf: 0.3,
   object_conf: 0.45,
@@ -21,10 +22,16 @@ function setup(presence?: { thresholds: { minBoxHeight: number; minFaceWidth: nu
   document.body.innerHTML = `
     <div id="calibration"></div>
     <div id="frame"><div id="rect" hidden></div></div>`;
+  const root = document.getElementById("calibration") as HTMLElement;
   const sent: Array<Partial<CalibrationValues>> = [];
   let resets = 0;
   const panel = new CalibrationPanel({
-    root: document.getElementById("calibration") as HTMLElement,
+    mount: {
+      analysis: root,
+      thresholds: root,
+      image: root,
+      footer: root,
+    },
     rect: document.getElementById("rect") as HTMLElement,
     frame: document.getElementById("frame") as HTMLElement,
     send: (values) => sent.push(values),
@@ -60,10 +67,9 @@ describe("CalibrationPanel", () => {
     vi.useRealTimers();
   });
 
-  it("is closed and disabled until the board is connected and reports its values", () => {
+  it("is disabled until the board is connected and reports its values", () => {
     const { panel, slider } = setup();
-    const card = document.querySelector<HTMLElement>(".calibration-card") as HTMLElement;
-    expect(card.hidden).toBe(true);
+    const card = document.getElementById("calibration") as HTMLElement;
     expect(slider("zoom").disabled).toBe(true);
 
     panel.setConnected(true);
@@ -115,6 +121,22 @@ describe("CalibrationPanel", () => {
 
     (document.querySelector(".calibration-reset") as HTMLButtonElement).click();
     expect(resets()).toBe(1);
+  });
+
+  it("turns the frame with the orientation control", () => {
+    const { panel, sent } = setup();
+    panel.setConnected(true);
+    panel.setStatus(YAML);
+    const [landscape, clockwise] = Array.from(
+      document.querySelectorAll<HTMLButtonElement>(".calibration-segment[data-rotation]"),
+    );
+    expect(landscape.getAttribute("aria-pressed")).toBe("true");
+
+    clockwise.click();
+    expect(clockwise.getAttribute("aria-pressed")).toBe("true");
+    expect(landscape.getAttribute("aria-pressed")).toBe("false");
+    vi.advanceTimersByTime(150);
+    expect(sent.at(-1)?.rotation).toBe(90);
   });
 
   it("closing the card sends a pending edit at once", () => {
@@ -230,7 +252,7 @@ describe("CalibrationPanel: vertical model switch and detection thresholds", () 
     const { panel, sent, slider } = setup();
     panel.setConnected(true);
     panel.setStatus({ ...YAML, detectors: ["yolox", "yolov5"] });
-    const card = document.querySelector(".calibration-card") as HTMLElement;
+    const card = document.getElementById("calibration") as HTMLElement;
     expect(card.textContent).toContain("Soglie di rilevamento");
     expect(slider("person_conf").value).toBe("0.4");
     expect(slider("held_conf").disabled).toBe(false);

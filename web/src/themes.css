@@ -1,0 +1,309 @@
+/*
+ * Three retro-neon looks over one layout (`<html data-theme>`, theme.ts).
+ *
+ * Each theme re-tunes the shared tokens of styles.css (the wall, the three
+ * lights, the text greys, the display face) and spends its boldness in one
+ * place:
+ *
+ * - neon: the title is a pink glass tube that flickers on once at load; the
+ *   camera hangs in a cyan tube, ARI's panel in a pink one;
+ * - synthwave: a striped sunset sinks behind a static perspective grid, the
+ *   title is chrome;
+ * - arcade: scanlines and a dark vignette over the whole screen, a pixel face
+ *   for the few display words, square corners.
+ *
+ * Body text stays Atkinson Hyperlegible in every theme: it is read from three
+ * metres. Nothing here animates for long, and nothing uses backdrop-filter:
+ * the live video and the WebGL sphere keep their frames.
+ */
+
+@import "@fontsource/tilt-neon/latin-400.css";
+@import "@fontsource/press-start-2p/latin-400.css";
+
+/* --- neon: a sign on an indigo wall ---------------------------------------- */
+
+:root[data-theme="neon"] {
+  /* Text: #fff4fb 17:1, #c9bdf0 10:1, #9a8fd0 5.9:1 against the wall. */
+  --void: #140b34;
+  --void-raised: #1d1147;
+  --ion: #2de2e6;
+  --violet: #8a5cff;
+  --plasma: #ff2e88;
+  --tint: #cbb9ff;
+  --starlight: #fff4fb;
+  --haze: #c9bdf0;
+  --dusk: #9a8fd0;
+  --accent-text: #ffd6ea;
+  --spectrum: linear-gradient(120deg, var(--ion), var(--ion));
+  --display: "Tilt Neon", "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  --display-scale: 1.12;
+  --radius: clamp(14px, 1.1vw, 22px);
+}
+
+:root[data-theme="neon"] body {
+  background:
+    radial-gradient(45vw 40vh at 80% 35%, color-mix(in srgb, var(--plasma) 13%, transparent), transparent 70%),
+    radial-gradient(40vw 40vh at 20% 70%, color-mix(in srgb, var(--ion) 9%, transparent), transparent 70%),
+    var(--void);
+}
+
+/* The one bold thing: the title as a lit tube. */
+:root[data-theme="neon"] .wordmark {
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: #fff4fb;
+  text-shadow:
+    0 0 2px #fff,
+    0 0 8px var(--plasma),
+    0 0 18px var(--plasma),
+    0 0 36px color-mix(in srgb, var(--plasma) 70%, transparent);
+  animation: neon-on 1.8s steps(1, end) 1 both;
+}
+
+@keyframes neon-on {
+  0%,
+  8%,
+  14%,
+  31% {
+    opacity: 0.25;
+    text-shadow: none;
+  }
+
+  6%,
+  11%,
+  22%,
+  100% {
+    opacity: 1;
+  }
+}
+
+:root[data-theme="neon"] .frame::after {
+  padding: 2px;
+  opacity: 1;
+}
+
+:root[data-theme="neon"] .frame {
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--ion) 55%, transparent),
+    0 0 50px -10px color-mix(in srgb, var(--ion) 45%, transparent);
+}
+
+:root[data-theme="neon"] .pane-showcase {
+  border: 2px solid var(--plasma);
+  background:
+    radial-gradient(70% 55% at 50% 40%, color-mix(in srgb, var(--plasma) 12%, transparent), transparent 72%),
+    color-mix(in srgb, var(--void-raised) 80%, transparent);
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--plasma) 55%, transparent),
+    inset 0 0 24px color-mix(in srgb, var(--plasma) 18%, transparent);
+}
+
+:root[data-theme="neon"] .frame-title {
+  font-weight: 400;
+  color: #e9feff;
+  text-shadow: 0 0 8px var(--ion);
+  box-shadow:
+    inset 0 0 0 1.5px var(--ion),
+    0 0 12px color-mix(in srgb, var(--ion) 50%, transparent);
+}
+
+:root[data-theme="neon"] .modes-thumb {
+  background: color-mix(in srgb, var(--ion) 14%, transparent);
+  box-shadow:
+    inset 0 0 0 1.5px var(--ion),
+    0 0 12px color-mix(in srgb, var(--ion) 55%, transparent);
+}
+
+:root[data-theme="neon"] .chip {
+  border-color: var(--ion);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ion) 35%, transparent);
+}
+
+/* --- synthwave: a sunset over the grid ------------------------------------- */
+
+:root[data-theme="synthwave"] {
+  /* Text: #fff5ec 16:1, #ecc8f0 11:1, #b597cf 6.2:1 against the sky. */
+  --void: #1a0833;
+  --void-raised: #2a0f4e;
+  --ion: #22e6ff;
+  --violet: #b44dff;
+  --plasma: #ff3cac;
+  --sun: #ffb347;
+  --tint: #e6b8ff;
+  --starlight: #fff5ec;
+  --haze: #ecc8f0;
+  --dusk: #b597cf;
+  --accent-text: #ffd9a8;
+  --spectrum: linear-gradient(120deg, var(--sun), var(--plasma) 50%, var(--violet));
+  --display-scale: 1;
+  --radius: clamp(10px, 0.8vw, 16px);
+}
+
+:root[data-theme="synthwave"] body {
+  background:
+    linear-gradient(180deg, #12052a 0%, #2a0d4f 45%, #6a1b6a 72%, #b3306f 86%, #1a0833 86.2%);
+}
+
+/* The one bold thing: the striped sun at the horizon and the grid floor. */
+:root[data-theme="synthwave"] body::before,
+:root[data-theme="synthwave"] body::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Behind ARI's sphere, in the right column, clear of the subtitles. */
+:root[data-theme="synthwave"] body::before {
+  left: calc(100% - var(--gutter) - (100vw - 3 * var(--gutter)) * (1 - var(--camera-share)) / 2);
+  top: 17vh;
+  width: 34vh;
+  height: 30vh;
+  border-radius: 34vh 34vh 0 0;
+  background: linear-gradient(180deg, #fff27a 0%, var(--sun) 40%, var(--plasma) 100%);
+  transform: translateX(-50%);
+  mask: repeating-linear-gradient(180deg, #000 0 14px, transparent 14px 20px);
+  filter: drop-shadow(0 0 30px color-mix(in srgb, var(--plasma) 60%, transparent));
+}
+
+:root[data-theme="synthwave"] body::after {
+  left: -50vw;
+  right: -50vw;
+  bottom: -6vh;
+  height: 26vh;
+  background:
+    linear-gradient(0deg, color-mix(in srgb, var(--plasma) 90%, transparent) 2px, transparent 2px) 0 0 / 100% 48px,
+    linear-gradient(90deg, color-mix(in srgb, var(--plasma) 90%, transparent) 2px, transparent 2px) 0 0 / 64px 100%,
+    #1a0833;
+  transform: perspective(36vh) rotateX(58deg);
+  transform-origin: 50% 0;
+  mask: linear-gradient(180deg, transparent, #000 45%);
+}
+
+:root[data-theme="synthwave"] .wordmark {
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  background: linear-gradient(180deg, #ffffff 0%, #ffe3f4 44%, var(--plasma) 52%, var(--sun) 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 #3b0a5c) drop-shadow(0 0 12px color-mix(in srgb, var(--plasma) 50%, transparent));
+}
+
+:root[data-theme="synthwave"] .pane-showcase {
+  border-color: color-mix(in srgb, var(--violet) 60%, transparent);
+  background: color-mix(in srgb, var(--void) 45%, transparent);
+}
+
+:root[data-theme="synthwave"] .frame::after {
+  padding: 2px;
+  opacity: 1;
+}
+
+:root[data-theme="synthwave"] .frame {
+  box-shadow:
+    0 0 22px color-mix(in srgb, var(--plasma) 45%, transparent),
+    0 30px 60px -30px color-mix(in srgb, var(--sun) 50%, transparent);
+}
+
+:root[data-theme="synthwave"] .modes-thumb {
+  background: linear-gradient(120deg, color-mix(in srgb, var(--sun) 45%, transparent), color-mix(in srgb, var(--plasma) 55%, transparent));
+}
+
+/* --- arcade: a phosphor screen ---------------------------------------------- */
+
+:root[data-theme="arcade"] {
+  /* Text: #eafff2 19:1, #a8dcbe 12:1, #73a58a 6.8:1 against the tube. */
+  --void: #05060f;
+  --void-raised: #0b0e20;
+  --ion: #39ff88;
+  --violet: #3d7bff;
+  --plasma: #ff3864;
+  --coin: #ffd319;
+  --tint: #9fffc8;
+  --starlight: #eafff2;
+  --haze: #a8dcbe;
+  --dusk: #73a58a;
+  --accent-text: var(--coin);
+  --spectrum: linear-gradient(90deg, var(--ion), var(--ion));
+  --display: "Press Start 2P", ui-monospace, monospace;
+  --display-scale: 0.68;
+  --radius: 4px;
+  --control-radius: 3px;
+}
+
+:root[data-theme="arcade"] body {
+  background:
+    radial-gradient(80vw 70vh at 50% 45%, color-mix(in srgb, var(--violet) 10%, transparent), transparent 75%),
+    var(--void);
+}
+
+/* The one bold thing: scanlines and the tube's vignette over everything. */
+:root[data-theme="arcade"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px),
+    radial-gradient(120% 100% at 50% 50%, transparent 62%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+:root[data-theme="arcade"] .wordmark {
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--coin);
+  text-shadow:
+    3px 3px 0 #b3123b,
+    0 0 10px color-mix(in srgb, var(--coin) 45%, transparent);
+}
+
+:root[data-theme="arcade"] :is(.frame-title, .hologram-id, .attract-title, .scene-headline) {
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+
+:root[data-theme="arcade"] :is(
+    .modes,
+    .modes-thumb,
+    .mode,
+    .chip,
+    .voice-gate,
+    .frame-title,
+    .icon-button,
+    .notice
+  ) {
+  border-radius: 3px;
+}
+
+:root[data-theme="arcade"] .frame::after {
+  padding: 3px;
+  opacity: 1;
+}
+
+:root[data-theme="arcade"] .frame {
+  box-shadow: 0 0 18px color-mix(in srgb, var(--ion) 35%, transparent);
+}
+
+:root[data-theme="arcade"] .pane-showcase {
+  border: 3px solid var(--violet);
+  background: var(--void-raised);
+  box-shadow: 0 0 0 3px var(--void), 0 0 0 6px color-mix(in srgb, var(--violet) 40%, transparent);
+}
+
+:root[data-theme="arcade"] .modes-thumb {
+  background: var(--ion);
+  box-shadow: none;
+}
+
+:root[data-theme="arcade"] .mode-active {
+  color: var(--void);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="neon"] .wordmark {
+    animation: none;
+  }
+}

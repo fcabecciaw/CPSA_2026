@@ -59,9 +59,27 @@ def test_reading_a_frame_twice_returns_nothing_new() -> None:
 def test_the_writer_rejects_a_frame_of_the_wrong_shape_or_dtype() -> None:
     with FrameChannel.create(4, 2) as channel:
         with pytest.raises(ValueError):
-            channel.write(np.zeros((4, 2, 3), dtype=np.uint8))
+            channel.write(np.zeros((2, 2, 3), dtype=np.uint8))
         with pytest.raises(ValueError):
             channel.write(np.zeros((2, 4, 3), dtype=np.float32))
+
+
+def test_a_portrait_frame_reaches_the_reader_in_its_own_shape() -> None:
+    """A rotated camera turns the frame: the reader sees each frame's geometry."""
+    with FrameChannel.create(4, 2) as writer:
+        reader = FrameChannel.attach(writer.name, 4, 2)
+        try:
+            portrait = np.arange(4 * 2 * 3, dtype=np.uint8).reshape(4, 2, 3)
+            writer.write(portrait)
+            seq, frame = reader.read() or (0, None)
+            assert seq == 1
+            assert frame is not None and np.array_equal(frame, portrait)
+            landscape = np.full((2, 4, 3), 7, dtype=np.uint8)
+            writer.write(landscape)
+            result = reader.read(seq)
+            assert result is not None and np.array_equal(result[1], landscape)
+        finally:
+            reader.close()
 
 
 def test_a_reader_never_sees_a_torn_frame() -> None:

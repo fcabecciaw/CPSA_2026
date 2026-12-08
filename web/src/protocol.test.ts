@@ -126,14 +126,21 @@ describe("status.calibration (debug panel)", () => {
       held_conf: 0.3,
       object_conf: 0.45,
     };
-    // A board without the YOLOv5 switch: YOLOX, the only detector.
+    // A board without the YOLOv5 switch: YOLOX, the only detector, landscape.
     expect(calibrationOf(status(values))).toEqual({
       ...values,
       detector: "yolox",
       detectors: ["yolox"],
+      rotation: 0,
     });
+    expect(calibrationOf(status({ ...values, rotation: 270 }))).toMatchObject({ rotation: 270 });
+    expect(calibrationOf(status({ ...values, rotation: 180 }))).toBeNull();
     const switched = { ...values, detector: "yolov5", detectors: ["yolox", "yolov5", "yolov9"] };
-    expect(calibrationOf(status(switched))).toEqual({ ...switched, detectors: ["yolox", "yolov5"] });
+    expect(calibrationOf(status(switched))).toEqual({
+      ...switched,
+      detectors: ["yolox", "yolov5"],
+      rotation: 0,
+    });
     expect(calibrationOf(status({ ...values, detector: "yolov9" }))).toBeNull();
   });
 

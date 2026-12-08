@@ -29,14 +29,14 @@ optional `seq` (`client-envelope.schema.json`): the server echoes it as
 | Type | Direction | Payload |
 |---|---|---|
 | `hello` | server → client | `server_version`, `protocol_version` (`1`). Sent first, on every connection. |
-| `status` | server | `state` (`starting`, `running`, `error`), `camera` (`ok`, `missing`, `error`), `model`, `active_model` (`yolox`, `movenet`), `switching`, `swap_ms`, `fps`, `dpu_ms`, `errors`, `uptime_s`, `calibration` (`detector`, `detectors`, `zoom`, `zoom_center`, `gain`, `exposure`, `saturation`, `person_conf`, `held_conf`, `object_conf`, or `null`). 1 Hz and on change. |
+| `status` | server | `state` (`starting`, `running`, `error`), `camera` (`ok`, `missing`, `error`), `model`, `active_model` (`yolox`, `movenet`), `switching`, `swap_ms`, `fps`, `dpu_ms`, `errors`, `uptime_s`, `calibration` (`detector`, `detectors`, `zoom`, `zoom_center`, `gain`, `exposure`, `saturation`, `rotation`, `person_conf`, `held_conf`, `object_conf`, or `null`). 1 Hz and on change. |
 | `showcase.state` | server | `model`, `width`, `height`, `fps`, `dpu_ms`, `total_ms`, `objects`, `counts`. At most 10 Hz, while YOLOX is loaded. |
 | `pose.state` | server | `model`, `width`, `height`, `fps`, `dpu_ms`, `total_ms`, `score`, `keypoints` (17 × `[x, y, score]`). At most `movenet.publish_hz`, while MoveNet is loaded (R2-G). |
 | `error` | server | `code`, `message`, optional `ref_seq`. |
 | `pong` | server | `id`, the value of the `ping` it answers. |
 | `ping` | client → server | `id`, echoed back unchanged. |
 | `model.set` | client → server | `model` (`yolox`, `movenet`): releases the loaded DPU model and loads the other one. An unknown or disabled model is `error bad_command` and nothing is switched. |
-| `calibration.set` | client → server | Any non-empty subset of `detector` (`yolox`, `yolov5`), `zoom` (1.0–2.0), `zoom_center` (`[x, y]`, 0–1), `gain` (64–2540), `exposure` (`100` = 1/100 s or `200` = 1/50 s), `saturation` (0–255) and the detection thresholds `person_conf`, `held_conf`, `object_conf` (0.10–0.90). Applied from the next frame and kept across restarts. |
+| `calibration.set` | client → server | Any non-empty subset of `detector` (`yolox`, `yolov5`), `zoom` (1.0–2.0), `zoom_center` (`[x, y]`, 0–1), `gain` (64–2540), `exposure` (`100` = 1/100 s or `200` = 1/50 s), `saturation` (0–255), `rotation` (`0` landscape, `90` or `270` portrait) and the detection thresholds `person_conf`, `held_conf`, `object_conf` (0.10–0.90). Applied from the next frame and kept across restarts. |
 | `calibration.reset` | client → server | Empty `data`: forget the stored calibration and go back to `config/showcase.yaml`. |
 
 `errors` lists the conditions the process reports, once each:
@@ -63,12 +63,14 @@ long the last swap took, and `status.model` is the stem of the loaded
 
 ## Live calibration
 
-The dashboard's debug panel ("Calibrazione") tunes the YOLOX centre crop and
+The dashboard's debug operator drawer ("Pannello") tunes the YOLOX centre crop and
 the camera image while the demo runs. Process B validates `calibration.set` and
 queues it for process A, which changes the crop of the loaded YOLOX runner from
 the next frame (no restart, no model reload) and writes `gain`,
 `exposure_time_absolute` and `saturation` to the open V4L2 stream from a worker
-thread, so the frame loop never waits for the camera. The accepted values are
+thread, so the frame loop never waits for the camera. `rotation` turns the frame
+from the next one on: at 90 or 270 the frame, the `showcase.state` geometry and
+`/video.mjpeg` become portrait (`height x width`), and the tracks start again. The accepted values are
 written atomically to `~/cpsa/config/calibration.json` (`cpsa-showcase
 --calibration PATH` moves it) and loaded at the next start as overrides on top
 of `config/showcase.yaml`; `calibration.reset` removes the file and applies the

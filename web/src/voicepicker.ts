@@ -1,7 +1,7 @@
 /**
  * Voice picker of the dashboard (R2-V follow-up: «come confronto le voci?»).
  *
- * A compact control in the top bar lists every voice the local TTS service
+ * The "Voce" tab of the operator drawer lists every voice the local TTS service
  * offers, grouped by engine, so the user can cycle through them by ear without
  * touching a terminal:
  *
@@ -390,27 +390,21 @@ function isTyping(target: EventTarget | null | undefined): boolean {
 }
 
 /**
- * Put the picker in the top bar and keep it in sync with `picker`.
+ * Build the picker in `root` (the drawer's "Voce" tab) and keep it in sync with `picker`.
  *
  * Returns the cleanup function: it removes the listeners and stops polling.
  */
+let pickerCount = 0;
+
 export function mountVoicePicker(root: HTMLElement, picker: VoicePicker): () => void {
   root.classList.add("voice-picker");
   root.replaceChildren();
 
-  const toggle = el("button", "voice-picker-toggle", "Voce");
-  toggle.type = "button";
-  toggle.setAttribute("aria-haspopup", "true");
-  toggle.setAttribute("aria-expanded", "false");
-  toggle.title = "Scegli la voce della dashboard (v per provarle in fila)";
-
-  const panel = el("div", "voice-picker-panel");
-  panel.hidden = true;
-
-  const heading = el("p", "voice-picker-heading", "Voce della dashboard");
+  const heading = el("label", "voice-picker-heading", "Voce di ARI");
 
   const select = el("select", "voice-picker-select");
-  select.setAttribute("aria-label", "Voce della dashboard");
+  select.id = `voice-picker-select-${(pickerCount += 1)}`;
+  heading.htmlFor = select.id;
 
   const actions = el("div", "voice-picker-actions");
   const test = el("button", "voice-picker-button", "Prova");
@@ -425,8 +419,9 @@ export function mountVoicePicker(root: HTMLElement, picker: VoicePicker): () => 
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
 
-  panel.append(heading, select, actions, status);
-  root.append(toggle, panel);
+  const hint = el("p", "voice-picker-hint", "Tasto v: prova le voci in fila.");
+
+  root.append(heading, select, actions, status, hint);
 
   let rendered = "";
 
@@ -447,15 +442,13 @@ export function mountVoicePicker(root: HTMLElement, picker: VoicePicker): () => 
         select.append(group);
       }
     }
-    const current = state.current;
+    const chosen = state.current;
     select.hidden = state.entries.length === 0;
-    if (current !== null) {
-      select.value = `${current.engine}/${current.voice}`;
-      toggle.textContent = current.name;
-      toggle.title = `${current.label} — clicca per cambiare voce (v per provarle in fila)`;
+    if (chosen !== null) {
+      select.value = `${chosen.engine}/${chosen.voice}`;
     }
-    test.disabled = current === null;
-    fill.disabled = current === null || state.job?.running === true;
+    test.disabled = chosen === null;
+    fill.disabled = chosen === null || state.job?.running === true;
     fill.textContent = state.job?.running === true ? "Preparazione…" : "Prepara frasi";
     if (state.message !== null) {
       status.textContent = state.message;
@@ -466,15 +459,6 @@ export function mountVoicePicker(root: HTMLElement, picker: VoicePicker): () => 
     }
   };
 
-  const open = (hidden: boolean): void => {
-    panel.hidden = hidden;
-    toggle.setAttribute("aria-expanded", String(!hidden));
-    if (!hidden) {
-      select.focus();
-    }
-  };
-
-  const onToggle = (): void => open(panel.hidden === false);
   const onChange = (): void => {
     const [engine = "", voice = ""] = select.value.split("/");
     picker.select(engine, voice);
@@ -486,11 +470,6 @@ export function mountVoicePicker(root: HTMLElement, picker: VoicePicker): () => 
     void picker.pregenerate();
   };
   const onKey = (event: KeyboardEvent): void => {
-    if (event.key === "Escape" && !panel.hidden) {
-      open(true);
-      toggle.focus();
-      return;
-    }
     if (
       picker.handleKey({
         key: event.key,
@@ -503,30 +482,16 @@ export function mountVoicePicker(root: HTMLElement, picker: VoicePicker): () => 
       event.preventDefault();
     }
   };
-  const onDocumentClick = (event: MouseEvent): void => {
-    if (panel.hidden) {
-      return;
-    }
-    const target = event.target as Node | null;
-    if (target !== null && !root.contains(target)) {
-      open(true);
-    }
-  };
-
-  toggle.addEventListener("click", onToggle);
   select.addEventListener("change", onChange);
   test.addEventListener("click", onTest);
   fill.addEventListener("click", onFill);
   document.addEventListener("keydown", onKey);
-  document.addEventListener("click", onDocumentClick);
 
   picker.setOnState(render);
   void picker.load();
 
   return () => {
     document.removeEventListener("keydown", onKey);
-    document.removeEventListener("click", onDocumentClick);
-    toggle.removeEventListener("click", onToggle);
     select.removeEventListener("change", onChange);
     test.removeEventListener("click", onTest);
     fill.removeEventListener("click", onFill);
@@ -537,7 +502,7 @@ export function mountVoicePicker(root: HTMLElement, picker: VoicePicker): () => 
 }
 
 /**
- * One call from `main.ts`: build the picker, put it in the top bar and start
+ * One call from `main.ts`: build the picker in the drawer and start
  * reading the catalog. The dashboard passes the `VoiceEngine` of the tab.
  */
 export function attachVoicePicker(

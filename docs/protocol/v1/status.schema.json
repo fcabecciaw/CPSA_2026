@@ -131,6 +131,14 @@
           "maximum": 255,
           "description": "V4L2 saturation of the RGB camera."
         },
+        "rotation": {
+          "enum": [
+            0,
+            90,
+            270
+          ],
+          "description": "Frame rotation in degrees clockwise: 0 landscape, 90 or 270 portrait."
+        },
         "person_conf": {
           "type": "number",
           "minimum": 0,
@@ -158,7 +166,7 @@
         "saturation"
       ],
       "additionalProperties": true,
-      "description": "Live calibration applied now (debug panel): object detector, YOLOX zoom/centre and the camera gain, exposure and saturation; null before the pipeline knows it."
+      "description": "Live calibration applied now (debug panel): object detector, YOLOX zoom/centre, the camera gain, exposure and saturation and the frame rotation; null before the pipeline knows it."
     }
   },
   "required": [

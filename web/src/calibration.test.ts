@@ -18,6 +18,7 @@ const YAML: CalibrationValues = {
   gain: 200,
   exposure: 100,
   saturation: 110,
+  rotation: 0,
   person_conf: 0.4,
   held_conf: 0.3,
   object_conf: 0.45,
@@ -95,6 +96,11 @@ describe("normalizePatch and calibrationCommand", () => {
       held_conf: 0.1,
       object_conf: 0.46,
     });
+  });
+
+  it("keeps only the three orientations", () => {
+    expect(normalizePatch({ rotation: 270 })).toEqual({ rotation: 270 });
+    expect(normalizePatch({ rotation: 180 as never })).toEqual({});
   });
 
   it("sends every value, but an exposure outside the two choices stays out", () => {

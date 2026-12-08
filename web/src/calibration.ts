@@ -8,7 +8,14 @@
  * the dashed rectangle that shows what the network analyses.
  */
 
-import { DETECTORS, type CalibrationStatus, type CalibrationValues, type DetectorName } from "./protocol";
+import {
+  DETECTORS,
+  ROTATIONS,
+  type CalibrationStatus,
+  type CalibrationValues,
+  type DetectorName,
+  type Rotation,
+} from "./protocol";
 
 export interface SliderRange {
   min: number;
@@ -46,6 +53,21 @@ export const EXPOSURES = [
   { value: 100, label: "1/100" },
   { value: 200, label: "1/50" },
 ] as const;
+
+/** The frame orientations of the "Orientamento" control (camera on its side for portrait). */
+export const ROTATION_CHOICES: ReadonlyArray<{ value: Rotation; label: string; title: string }> = [
+  { value: 0, label: "Orizzontale", title: "Telecamera dritta: 640 × 480" },
+  {
+    value: 90,
+    label: "Verticale ↻",
+    title: "Telecamera su un fianco, immagine girata di 90° in senso orario: 480 × 640",
+  },
+  {
+    value: 270,
+    label: "Verticale ↺",
+    title: "Telecamera su un fianco, immagine girata di 90° in senso antiorario: 480 × 640",
+  },
+];
 
 /** The object detectors of the "Modello oggetti" control. */
 export const DETECTOR_CHOICES: ReadonlyArray<{
@@ -182,6 +204,9 @@ export function normalizePatch(patch: Partial<CalibrationValues>): Partial<Calib
   if (patch.saturation !== undefined) {
     normalized.saturation = snap(patch.saturation, SATURATION_RANGE, 0);
   }
+  if (patch.rotation !== undefined && (ROTATIONS as readonly number[]).includes(patch.rotation)) {
+    normalized.rotation = patch.rotation;
+  }
   for (const key of ["person_conf", "held_conf", "object_conf"] as const) {
     const value = patch[key];
     if (value !== undefined) {
@@ -199,6 +224,7 @@ function copyValues(values: CalibrationValues): CalibrationValues {
     gain: values.gain,
     exposure: values.exposure,
     saturation: values.saturation,
+    rotation: values.rotation,
     person_conf: values.person_conf,
     held_conf: values.held_conf,
     object_conf: values.object_conf,
@@ -217,6 +243,7 @@ export function sameCalibration(a: CalibrationValues | null, b: CalibrationValue
     a.gain === b.gain &&
     a.exposure === b.exposure &&
     a.saturation === b.saturation &&
+    a.rotation === b.rotation &&
     a.person_conf === b.person_conf &&
     a.held_conf === b.held_conf &&
     a.object_conf === b.object_conf
@@ -235,6 +262,7 @@ export function calibrationCommand(values: CalibrationValues): Partial<Calibrati
     zoom_center: [values.zoom_center[0], values.zoom_center[1]],
     gain: values.gain,
     saturation: values.saturation,
+    rotation: values.rotation,
     person_conf: values.person_conf,
     held_conf: values.held_conf,
     object_conf: values.object_conf,

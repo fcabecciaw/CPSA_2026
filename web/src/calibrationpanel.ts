@@ -1,16 +1,16 @@
 /**
- * The "Calibrazione" popover of the debug mode, and the dashed outline of the
- * region YOLOX analyses.
+ * The calibration controls of the operator drawer, and the dashed outline of
+ * the region YOLOX analyses.
  *
- * A round button in the top bar (or `c`) opens a small card under it: the
- * object detector (YOLOX-nano or YOLOv5-nano), zoom and centre of the YOLOX
- * crop, gain, exposure and saturation of the camera, the laptop-side
- * "Distanza persone" thresholds, and "Ripristina" to go back to
- * `config/showcase.yaml`. Every change is shown
- * at once and sent to the board after a short debounce; the board stores it,
- * so the calibration survives a restart. While the card is open the video
- * shows the crop as a thin dashed rectangle. Presentation mode hides all of it
- * (`.debug-only`).
+ * The panel builds four groups and a footer and mounts each where it is told
+ * (the drawer's tabs, `drawer.ts`): the object detector (YOLOX-nano or
+ * YOLOv5-nano) with zoom and centre of the YOLOX crop; the detection
+ * thresholds and the laptop-side "Distanza persone" gate; orientation, gain,
+ * exposure and saturation of the camera; and "Ripristina" to go back to
+ * `config/showcase.yaml`. Every change is shown at once and sent to the board
+ * after a short debounce; the board stores it, so the calibration survives a
+ * restart. While the drawer is open (`setOpen`) the video shows the crop as a
+ * thin dashed rectangle. Presentation mode hides all of it (`.debug-only`).
  */
 
 import "./calibration.css";
@@ -21,6 +21,7 @@ import {
   DETECTOR_CHOICES,
   EXPOSURES,
   FACE_WIDTH_RANGE,
+  ROTATION_CHOICES,
   PERSON_HEIGHT_RANGE,
   GAIN_SLIDER,
   SATURATION_RANGE,
@@ -36,19 +37,27 @@ import {
 import type { PresenceThresholds, TrackedPerson } from "./cognitive/presence";
 import { el } from "./dom";
 import type { CalibrationStatus, CalibrationValues } from "./protocol";
-import { isBareKey } from "./uimode";
+
+/** Where each part of the panel goes; one element may take several parts. */
+export interface CalibrationMounts {
+  /** Detector, zoom and centre of the crop. */
+  analysis: HTMLElement;
+  /** "Soglie di rilevamento", then "Distanza persone". */
+  thresholds: HTMLElement;
+  /** Orientation, gain, exposure, saturation. */
+  image: HTMLElement;
+  /** Connection note and "Ripristina". */
+  footer: HTMLElement;
+}
 
 export interface CalibrationPanelOptions {
-  /** Empty container in the top bar; the panel builds its button and card in it. */
-  root: HTMLElement;
+  mount: CalibrationMounts;
   /** The dashed outline, a child of the video frame. */
   rect: HTMLElement;
   /** The video frame the outline is laid over (`object-fit: contain`). */
   frame: HTMLElement;
   send: (values: Partial<CalibrationValues>) => void;
   reset: () => void;
-  /** Whether the debug mode is on: `c` only opens the panel there. */
-  isDebug?: () => boolean;
   /**
    * The laptop-side presence gate ("Distanza persone"): read and set live,
    * persisted by the presence module, never sent to the board.
@@ -81,39 +90,28 @@ interface Slider {
   format: (value: number) => string;
 }
 
-const ICON_PATHS = [
-  "M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16",
-  "M12 9.5v5M9.5 12h5",
-];
-
-let panelCount = 0;
-
 export class CalibrationPanel {
   readonly controller: CalibrationController;
-  private readonly root: HTMLElement;
   private readonly rect: HTMLElement;
   private readonly frame: HTMLElement;
-  private readonly toggleButton: HTMLButtonElement;
-  private readonly card: HTMLElement;
+  private readonly footer: HTMLElement;
   private readonly note: HTMLElement;
   private readonly resetButton: HTMLButtonElement;
   private readonly sliders = new Map<SliderKey, Slider>();
   private readonly exposureButtons: HTMLButtonElement[] = [];
+  private readonly rotationButtons: HTMLButtonElement[] = [];
   private readonly detectorButtons: HTMLButtonElement[] = [];
   private readonly zoomNote: HTMLElement;
   private readonly presenceHint: HTMLElement;
   private readonly presence: NonNullable<CalibrationPanelOptions["presence"]> | null;
-  private readonly isDebug: () => boolean;
   private open = false;
   private connected = false;
   private frameWidth = 640;
   private frameHeight = 480;
 
   constructor(options: CalibrationPanelOptions) {
-    this.root = options.root;
     this.rect = options.rect;
     this.frame = options.frame;
-    this.isDebug = options.isDebug ?? (() => true);
     this.presence = options.presence ?? null;
     this.controller = new CalibrationController({
       send: options.send,
@@ -122,26 +120,8 @@ export class CalibrationPanel {
       delayMs: options.delayMs,
     });
 
-    panelCount += 1;
-    const cardId = `calibration-card-${panelCount}`;
-    this.toggleButton = el("button", "icon-button calibration-toggle");
-    this.toggleButton.type = "button";
-    this.toggleButton.setAttribute("aria-expanded", "false");
-    this.toggleButton.setAttribute("aria-controls", cardId);
-    this.toggleButton.setAttribute("aria-label", "Calibrazione (C)");
-    this.toggleButton.title = "Calibrazione: zoom di YOLOX e immagine della telecamera (C)";
-    this.toggleButton.append(icon());
-    this.toggleButton.addEventListener("click", () => this.toggle());
-
-    this.card = el("section", "calibration-card");
-    this.card.id = cardId;
-    this.card.hidden = true;
-    this.card.setAttribute("aria-label", "Calibrazione");
-
-    const header = el("header", "calibration-header");
-    header.append(el("h2", "calibration-title", "Calibrazione"));
     this.note = el("p", "calibration-note");
-    header.append(this.note);
+    this.note.setAttribute("role", "status");
 
     const analysis = group("Analisi");
     this.zoomNote = el(
@@ -160,6 +140,7 @@ export class CalibrationPanel {
 
     const image = group("Immagine");
     image.append(
+      this.rotationRow(),
       this.slider("gain", "Guadagno", GAIN_SLIDER, (value) => String(Math.round(value))),
       this.exposureRow(),
       this.slider("saturation", "Saturazione", SATURATION_RANGE, (value) =>
@@ -185,24 +166,18 @@ export class CalibrationPanel {
     );
     people.hidden = this.presence === null;
 
-    const footer = el("footer", "calibration-footer");
+    this.footer = el("div", "calibration-footer");
     this.resetButton = el("button", "calibration-reset", "Ripristina");
     this.resetButton.type = "button";
     this.resetButton.title = "Torna ai valori di config/showcase.yaml";
     this.resetButton.addEventListener("click", () => this.controller.reset());
-    footer.append(this.resetButton, el("span", "calibration-hint", "torna a showcase.yaml"));
+    this.footer.append(this.note, this.resetButton);
 
-    this.card.append(header, analysis, thresholds, image, people, footer);
-    this.root.replaceChildren(this.toggleButton, this.card);
+    options.mount.analysis.append(analysis);
+    options.mount.thresholds.append(thresholds, people);
+    options.mount.image.append(image);
+    options.mount.footer.append(this.footer);
 
-    window.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && this.open) {
-        this.setOpen(false);
-      } else if (isBareKey(event, "c") && this.isDebug()) {
-        event.preventDefault();
-        this.toggle();
-      }
-    });
     window.addEventListener("resize", () => this.renderRect());
     this.render();
   }
@@ -220,9 +195,6 @@ export class CalibrationPanel {
       return;
     }
     this.open = open;
-    this.card.hidden = !open;
-    this.toggleButton.setAttribute("aria-expanded", String(open));
-    this.root.classList.toggle("calibration-open", open);
     if (!open) {
       this.controller.flush();
     }
@@ -316,6 +288,26 @@ export class CalibrationPanel {
     return row;
   }
 
+  private rotationRow(): HTMLElement {
+    const row = el("div", "calibration-row");
+    const name = el("span", "calibration-label", "Orientamento");
+    const segmented = el("div", "calibration-segmented");
+    segmented.setAttribute("role", "group");
+    segmented.setAttribute("aria-label", "Orientamento");
+    for (const choice of ROTATION_CHOICES) {
+      const button = el("button", "calibration-segment", choice.label);
+      button.type = "button";
+      button.title = choice.title;
+      button.dataset.rotation = String(choice.value);
+      button.setAttribute("aria-pressed", "false");
+      button.addEventListener("click", () => this.controller.change({ rotation: choice.value }));
+      this.rotationButtons.push(button);
+      segmented.append(button);
+    }
+    row.append(name, segmented);
+    return row;
+  }
+
   private exposureRow(): HTMLElement {
     const row = el("div", "calibration-row");
     const name = el("span", "calibration-label", "Esposizione");
@@ -364,7 +356,7 @@ export class CalibrationPanel {
   private render(): void {
     const values = this.controller.values;
     const ready = values !== null && this.connected;
-    this.card.dataset.ready = String(ready);
+    this.footer.dataset.ready = String(ready);
     this.note.textContent = !this.connected
       ? "scheda non connessa"
       : values === null
@@ -377,7 +369,6 @@ export class CalibrationPanel {
       }
     }
     this.zoomNote.hidden = !yolov5;
-    this.card.dataset.detector = values?.detector ?? "";
     const installed = this.controller.detectors;
     for (const button of this.detectorButtons) {
       const detector = button.dataset.detector as (typeof installed)[number];
@@ -385,6 +376,13 @@ export class CalibrationPanel {
       button.disabled = !ready || !available;
       button.title = available ? "" : "Modello non installato sulla scheda";
       button.setAttribute("aria-pressed", String(values?.detector === detector));
+    }
+    for (const button of this.rotationButtons) {
+      button.disabled = !ready;
+      button.setAttribute(
+        "aria-pressed",
+        String(values?.rotation === Number(button.dataset.rotation)),
+      );
     }
     for (const button of this.exposureButtons) {
       button.disabled = !ready;
@@ -457,18 +455,4 @@ function group(title: string): HTMLFieldSetElement {
 
 function percent(value: number): string {
   return `${Math.round(value * 100)}%`;
-}
-
-function icon(): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("class", "icon");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("aria-hidden", "true");
-  for (const d of ICON_PATHS) {
-    const path = document.createElementNS(ns, "path");
-    path.setAttribute("d", d);
-    svg.append(path);
-  }
-  return svg;
 }

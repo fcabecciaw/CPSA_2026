@@ -231,6 +231,7 @@ export function createMockSocket(_url: string): SocketLike {
     gain: 200,
     exposure: 100,
     saturation: 110,
+    rotation: 0,
     person_conf: 0.4,
     held_conf: 0.3,
     object_conf: 0.45,

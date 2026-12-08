@@ -405,6 +405,22 @@ def test_yuyv_to_rgb_can_mirror_the_frame_left_to_right() -> None:
     np.testing.assert_array_equal(mirrored, plain[:, ::-1, :])
 
 
+def test_yuyv_to_rgb_turns_the_frame_for_a_camera_on_its_side() -> None:
+    width, height = 64, 48
+    raw = np.random.default_rng(9).integers(0, 256, size=width * height * 2, dtype=np.uint8)
+    plain = yuyv_to_rgb(raw.tobytes(), width, height)
+
+    clockwise = yuyv_to_rgb(raw.tobytes(), width, height, rotation=90)
+    counter = yuyv_to_rgb(raw.tobytes(), width, height, rotation=270)
+    mirrored = yuyv_to_rgb(raw.tobytes(), width, height, mirror=True, rotation=90)
+
+    assert clockwise.shape == counter.shape == (width, height, 3)
+    np.testing.assert_array_equal(clockwise, np.rot90(plain, k=-1))
+    np.testing.assert_array_equal(counter, np.rot90(plain, k=1))
+    # The mirror comes first, then the turn.
+    np.testing.assert_array_equal(mirrored, np.rot90(plain[:, ::-1, :], k=-1))
+
+
 def test_yuyv_to_rgb_rejects_a_truncated_buffer() -> None:
     with pytest.raises(ValueError):
         yuyv_to_rgb(b"\x80\x80", 8, 4)
@@ -516,6 +532,29 @@ def test_the_replay_source_letterboxes_and_mirrors_like_the_camera(tmp_path: Pat
     assert (plain[:, 4:6] == 200).all() and (plain[:, 2:4] == 90).all()
     # No mirror: the marker stays on the left of the letterbox.
     assert (mirrored[:, 2:4] == 200).all() and (mirrored[:, 4:6] == 90).all()
+
+
+def test_the_replay_source_follows_a_live_rotation(tmp_path: Path) -> None:
+    config, directory = replay_config(tmp_path, replay_hold_frames=60)
+    write_image(directory / "square.png", np.full((8, 8, 3), 90, dtype=np.uint8))
+    camera = ReplayCamera(config)
+    frames: list[tuple[int, int]] = []
+    camera.start(lambda frame: frames.append((frame.width, frame.decode().shape[1])))
+    try:
+        deadline = time.monotonic() + 3.0
+        while not frames and time.monotonic() < deadline:
+            time.sleep(0.01)
+        camera.set_controls(gain=300, rotation=90)
+        count = len(frames)
+        while len(frames) < count + 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+    finally:
+        camera.stop()
+
+    assert frames[0] == (8, 8)
+    # Portrait 4x8 after the switch: the photos are letterboxed again, upright.
+    assert frames[-1] == (4, 4)
+    assert camera.config.rotation == 90
 
 
 def test_the_replay_source_jitters_every_frame_by_a_few_pixels(tmp_path: Path) -> None:

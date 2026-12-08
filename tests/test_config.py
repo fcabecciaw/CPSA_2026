@@ -81,6 +81,20 @@ def test_the_camera_mirrors_by_default_and_can_be_turned_off(tmp_path: Path) -> 
     assert load(custom).camera.mirror is False
 
 
+def test_the_camera_rotation_is_landscape_unless_turned() -> None:
+    assert load(SHIPPED).camera.rotation == 0
+    for rotation in (0, 90, 270):
+        data = document()
+        data["camera"]["rotation"] = rotation  # type: ignore[index]
+        assert parse(data).camera.rotation == rotation
+    for wrong in (180, 45, "90", True):
+        data = document()
+        data["camera"]["rotation"] = wrong  # type: ignore[index]
+        with pytest.raises(ConfigError) as excinfo:
+            parse(data)
+        assert excinfo.value.key == "camera.rotation"
+
+
 def test_the_camera_has_no_replay_source_unless_one_is_configured() -> None:
     shipped = load(SHIPPED)
     assert shipped.camera.replay_dir is None

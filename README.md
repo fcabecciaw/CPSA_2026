@@ -308,10 +308,18 @@ calibration in `config/calibration.json`.
 The dashboard opens in presentation mode. Its buttons switch between the
 **Oggetti** view (the object detector) and the **Scheletro** view (MoveNet).
 The button at the top right, or the `d` key, shows the technical details: the
-fps gauge and the **Calibrazione** card, which switches the detector between
-YOLOv5-nano and YOLOX-nano and tunes the YOLOX zoom and the camera image. The
-card saves its values to `/home/kria/cpsa/config/calibration.json` on the board,
+fps gauge and the **Pannello** button (or the `c` key). It opens the operator
+drawer, whose tabs switch the detector between YOLOv5-nano and YOLOX-nano, tune
+the YOLOX zoom, the thresholds and the camera image, pick ARI's voice and the
+look (three retro-neon themes). The calibration tabs save their values to `/home/kria/cpsa/config/calibration.json` on the board,
 and they override `config/showcase.yaml` at the next start.
+
+For the skeleton view, a vertical frame keeps a standing person whole. Turn the
+camera 90° on its side, then pick **Orientamento → Verticale ↻** or
+**Verticale ↺** in the drawer's **Immagine** tab, whichever shows the room upright. The
+frame becomes 480x640 from the next frame on, the video screen turns portrait,
+and **Orizzontale** goes back to 640x480. The tracked boxes and the skeleton
+start again after a switch.
 
 A camera that is unplugged and plugged back is picked up again without a
 restart. If the showcase starts with no camera connected, it exits with
@@ -420,7 +428,7 @@ One file, `config/showcase.yaml`, with seven sections and no unknown keys:
 ```yaml
 camera:    # device (auto or /dev/videoN), match, width, height, fps, exposure,
            # gain, white_balance, backlight_compensation, saturation, power_line_hz,
-           # mirror, replay_dir, replay_hold_frames, replay_jitter_px
+           # mirror, rotation, replay_dir, replay_hold_frames, replay_jitter_px
 tracker:   # enabled, iou_match, alpha, fast_alpha, deadband_iou, min_hits, max_misses,
            # still: enabled, motion_thr, force_every_s
 model:     # path, kind (yolox | yolov5), yolov5_path, conf_thr, iou_thr, class_conf,
@@ -454,7 +462,14 @@ the DPU: while the 80x60 grey frame stops changing the loop draws the previous
 boxes instead of running the detector, and a full detection still happens every
 `force_every_s` seconds so a new still object cannot be missed.
 
-The dashboard's Calibrazione card writes `config/calibration.json` on the board
+`camera.rotation` (`0`, `90` or `270`, degrees clockwise after the mirror) is
+for a camera mounted on its side: at `90` or `270` every frame is turned into a
+480x640 portrait before detection, so the boxes, the skeleton and the stream are
+all portrait. It costs one extra pass over the frame on the ARM cores, and
+YOLOv5 loses its no-resize shortcut for a 640-wide frame, so check the stage log
+after switching. The dashboard's **Immagine** tab switches it live.
+
+The dashboard's calibration tabs write `config/calibration.json` on the board
 (git-ignored, kept by the deploy). Its values override the configuration at
 start; delete the file to go back to `config/showcase.yaml`.
 
@@ -523,7 +538,7 @@ keeps inferring instead of freezing the measurement.
 (`4.6 G` float ops against YOLOX-nano's `1.0 G` at 416): same
 preprocessing/`submit`/`wait`/int8-prefilter seams, YOLOv5's anchors and
 `sigmoid(t) * 2` decode, and the zoo's per-cell, multi-label post-processing.
-`model.kind: yolov5` starts on it, and the dashboard's Calibrazione card
+`model.kind: yolov5` starts on it, and the dashboard's **Modello** tab
 switches the loaded detector live; the YOLOX zoom and alternation do not apply,
 because YOLOv5 always sees the whole frame. A 640x480 frame needs no resize for
 the square input (the letterbox only pads), so its rows are quantized straight

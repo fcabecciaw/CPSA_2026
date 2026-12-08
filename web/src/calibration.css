@@ -1,104 +1,55 @@
 /*
- * "Calibrazione": a round button in the top bar and a compact card under it
- * (debug mode only), plus the dashed outline of the YOLOX crop over the video.
+ * The calibration groups of the operator drawer (drawer.css lays out the
+ * drawer itself), plus the dashed outline of the YOLOX crop over the video.
  *
- * In its own file, like the voice picker, so the booth layout in styles.css is
- * untouched; the tokens are the ones the rest of the surface uses. The card
- * opens to the right, over ARI's pane, and leaves the video uncovered.
+ * Every row reads top to bottom: the name and its value on one line, the
+ * control under them at the full width of the drawer, so no control ever
+ * overlaps its label.
  */
-
-.calibration {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
-.calibration-open .calibration-toggle {
-  border-color: rgba(79, 214, 255, 0.55);
-  background: rgba(79, 214, 255, 0.1);
-  color: var(--beam);
-}
-
-.calibration-card {
-  position: absolute;
-  top: calc(100% + 0.6rem);
-  right: 0;
-  z-index: 30;
-  display: grid;
-  gap: 0.75rem;
-  width: 20rem;
-  max-width: calc(100vw - 2 * var(--gutter));
-  padding: 0.85rem 0.95rem 0.9rem;
-  border: 1px solid var(--hairline);
-  border-radius: 0.8rem;
-  background: rgba(7, 6, 26, 0.95);
-  box-shadow:
-    0 1.4rem 2.8rem rgba(0, 0, 0, 0.5),
-    0 0 0 1px rgba(79, 214, 255, 0.05) inset;
-  backdrop-filter: blur(10px);
-  color: var(--text);
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  white-space: normal;
-  /* Four groups: on a short screen the card scrolls instead of leaving it. */
-  max-height: calc(100vh - 7rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.calibration-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.calibration-title {
-  margin: 0;
-  font-family: var(--display);
-  font-size: 0.92rem;
-  font-weight: 500;
-  letter-spacing: -0.005em;
-  color: var(--starlight);
-}
 
 .calibration-note {
   margin: 0;
-  white-space: nowrap;
   color: var(--dim);
-  font-size: 0.7rem;
 }
 
-.calibration-card[data-ready="true"] .calibration-note::before {
+.calibration-footer[data-ready="true"] .calibration-note::before {
   content: "";
   display: inline-block;
-  width: 0.45em;
-  height: 0.45em;
-  margin-right: 0.45em;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.5em;
   border-radius: 50%;
   background: var(--ok);
+  box-shadow: 0 0 6px var(--ok);
   vertical-align: 0.08em;
 }
 
 .calibration-group {
   display: grid;
-  gap: 0.55rem;
-  margin: 0;
-  padding: 0.6rem 0 0;
+  gap: 1rem;
+  margin: 0 0 1.4rem;
+  padding: 0;
   border: 0;
-  border-top: 1px solid var(--hairline);
   min-width: 0;
 }
 
 .calibration-legend {
   float: left;
   width: 100%;
-  margin: 0 0 0.1rem;
+  margin: 0 0 0.2rem;
   padding: 0;
-  color: var(--dim);
-  font-size: 0.66rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-family: var(--display);
+  font-size: calc(1.05rem * var(--display-scale, 1));
+  color: var(--accent-text, var(--starlight));
+}
+
+/* A tab with one group: the tab already names it. */
+.drawer-panel > .calibration-group:only-of-type > .calibration-legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .calibration-row {
@@ -114,6 +65,7 @@
 
 .calibration-value {
   color: var(--beam);
+  font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -121,7 +73,7 @@
 .calibration-slider {
   grid-column: 1 / -1;
   width: 100%;
-  height: 1.1rem;
+  height: 1.5rem;
   margin: 0;
   accent-color: var(--ion);
   cursor: pointer;
@@ -134,20 +86,24 @@
   opacity: 0.45;
 }
 
+/* Orientation and exposure: the choices on their own line, all the width. */
 .calibration-segmented {
-  display: inline-grid;
+  grid-column: 1 / -1;
+  display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
-  padding: 2px;
+  gap: 4px;
+  padding: 4px;
   border: 1px solid var(--hairline);
-  border-radius: 999px;
+  border-radius: var(--control-radius, 999px);
   background: var(--glass);
 }
 
 .calibration-segment {
-  padding: 0.22rem 0.7rem;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.5rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--control-radius, 999px);
   background: transparent;
   color: var(--muted);
   font: inherit;
@@ -159,8 +115,9 @@
 }
 
 .calibration-segment[aria-pressed="true"] {
-  background: rgba(79, 214, 255, 0.16);
-  color: var(--beam);
+  background: color-mix(in srgb, var(--ion) 18%, transparent);
+  box-shadow: inset 0 0 0 1px var(--ion), 0 0 10px color-mix(in srgb, var(--ion) 45%, transparent);
+  color: var(--starlight);
 }
 
 .calibration-row-stacked {
@@ -179,9 +136,10 @@
   align-items: center;
   gap: 0.6rem;
   width: 100%;
-  padding: 0.45rem 0.7rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.8rem;
   border: 1px solid var(--hairline);
-  border-radius: 0.55rem;
+  border-radius: var(--control-radius, 0.55rem);
   background: var(--glass);
   color: var(--muted);
   font: inherit;
@@ -217,14 +175,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--dim);
-  font-size: 0.68rem;
+  font-family: var(--mono);
+  font-size: 0.8em;
   font-variant-numeric: tabular-nums;
 }
 
 .calibration-choice[aria-pressed="true"] {
-  border-color: rgba(79, 214, 255, 0.55);
-  background: rgba(79, 214, 255, 0.12);
-  color: var(--beam);
+  border-color: var(--ion);
+  background: color-mix(in srgb, var(--ion) 12%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ion) 40%, transparent);
+  color: var(--starlight);
 }
 
 .calibration-choice[aria-pressed="true"] .calibration-choice-mark {
@@ -243,21 +203,6 @@
   outline-offset: 2px;
 }
 
-/* YOLOv5 sees the whole frame: the zoom controls stay visible but quiet. */
-.calibration-card[data-detector="yolov5"] .calibration-slider[data-key="zoom"],
-.calibration-card[data-detector="yolov5"] .calibration-slider[data-key="centre_x"],
-.calibration-card[data-detector="yolov5"] .calibration-slider[data-key="centre_y"] {
-  filter: grayscale(1);
-}
-
-/* Notes wrap inside the card (`.calibration-hint` alone stays on one line). */
-.calibration-hint.calibration-zoom-note,
-.calibration-hint.calibration-presence-hint {
-  margin: 0;
-  white-space: normal;
-  line-height: 1.35;
-}
-
 .calibration-presence-hint {
   font-variant-numeric: tabular-nums;
 }
@@ -267,14 +212,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding-top: 0.6rem;
-  border-top: 1px solid var(--hairline);
 }
 
 .calibration-reset {
-  padding: 0.3rem 0.85rem;
+  min-height: 2.5rem;
+  padding: 0.3rem 1rem;
   border: 1px solid var(--rim-strong);
-  border-radius: 999px;
+  border-radius: var(--control-radius, 999px);
   background: transparent;
   color: var(--starlight);
   font: inherit;
@@ -290,12 +234,12 @@
 }
 
 .calibration-hint {
-  white-space: nowrap;
+  margin: 0;
   color: var(--dim);
-  font-size: 0.68rem;
+  font-size: 0.85em;
+  line-height: 1.35;
 }
 
-.calibration-toggle:focus-visible,
 .calibration-segment:focus-visible,
 .calibration-reset:focus-visible,
 .calibration-slider:focus-visible {
@@ -308,7 +252,7 @@
   position: absolute;
   z-index: 2;
   box-sizing: border-box;
-  border: 1.5px dashed rgba(79, 214, 255, 0.85);
+  border: 1.5px dashed color-mix(in srgb, var(--ion) 85%, transparent);
   border-radius: 4px;
   box-shadow: 0 0 0 1px rgba(2, 1, 9, 0.35);
   pointer-events: none;

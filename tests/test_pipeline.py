@@ -597,6 +597,50 @@ def test_the_tracker_keeps_the_published_box_still(tmp_path: Path) -> None:
     assert len(boxes) == 1
 
 
+def test_a_live_rotation_turns_the_frame_and_drops_the_old_tracks(tmp_path: Path) -> None:
+    detector = FakeDetector([Detection(box=(1.0, 1.0, 5.0, 3.0), score=0.8, class_id=0)])
+    pipeline, camera, sink, channel = build(tmp_path, detector=detector)
+    portrait = np.zeros((WIDTH, HEIGHT, 3), dtype=np.uint8)
+    try:
+        with RunningPipeline(pipeline):
+            wait_until(lambda: camera.on_frame is not None)
+            for _ in range(4):
+                camera.push()
+                time.sleep(0.02)
+            wait_until(lambda: any(state["objects"] for state in sink.topics("showcase.state")))
+            assert pipeline.set_calibration({"rotation": 90})
+            pipeline._calibration_worker.wait_idle()
+            assert camera.controls[-1]["rotation"] == 90
+            detector.detections = []
+            on_frame = camera.on_frame
+            assert on_frame is not None
+            # The DPU pipelining finishes frame N when N + 1 arrives: two frames.
+            for seq in (99, 100):
+                on_frame(
+                    VideoFrame(
+                        seq=seq,
+                        t=time.monotonic(),
+                        width=HEIGHT,
+                        height=WIDTH,
+                        decode=lambda: portrait,
+                    )
+                )
+                time.sleep(0.02)
+            wait_until(
+                lambda: any(state["width"] == HEIGHT for state in sink.topics("showcase.state"))
+            )
+            frame = channel.read()
+    finally:
+        channel.close()
+        channel.unlink()
+
+    turned = [state for state in sink.topics("showcase.state") if state["width"] == HEIGHT]
+    assert turned[0]["height"] == WIDTH
+    # The landscape person is not carried into the portrait frame.
+    assert turned[0]["objects"] == []
+    assert frame is not None and frame[1].shape == (WIDTH, HEIGHT, 3)
+
+
 def test_a_disabled_tracker_publishes_the_raw_boxes(tmp_path: Path) -> None:
     detector = FakeDetector()
     disabled = TrackerConfig(
@@ -1513,6 +1557,7 @@ def test_the_status_reports_the_yaml_calibration_by_default(tmp_path: Path) -> N
             "gain": 300,
             "exposure": 100,
             "saturation": 110,
+            "rotation": 0,
             "person_conf": 0.35,
             "held_conf": 0.35,
             "object_conf": 0.35,
@@ -1556,12 +1601,13 @@ def test_a_calibration_command_reaches_the_detector_the_camera_and_the_file(
         "gain": 640,
         "exposure": 200,
         "saturation": 110,
+        "rotation": 0,
         "person_conf": 0.35,
         "held_conf": 0.35,
         "object_conf": 0.35,
     }
     assert sink.topics("status")[-1]["calibration"] == expected
-    assert camera.controls[-1] == {"gain": 640, "exposure": 200, "saturation": 110}
+    assert camera.controls[-1] == {"gain": 640, "exposure": 200, "saturation": 110, "rotation": 0}
     assert store.load() == {
         "detector": "yolox",
         "zoom": 1.5,
@@ -1569,6 +1615,7 @@ def test_a_calibration_command_reaches_the_detector_the_camera_and_the_file(
         "gain": 640,
         "exposure": 200,
         "saturation": 110,
+        "rotation": 0,
         "person_conf": 0.35,
         "held_conf": 0.35,
         "object_conf": 0.35,
@@ -1601,7 +1648,7 @@ def test_a_reset_restores_the_yaml_values_and_removes_the_file(tmp_path: Path) -
         zoom=1.0, zoom_center=(0.5, 0.5), gain=300, exposure=100, saturation=110
     )
     assert detector.zooms[-1] == (1.0, (0.5, 0.5))
-    assert camera.controls[-1] == {"gain": 300, "exposure": 100, "saturation": 110}
+    assert camera.controls[-1] == {"gain": 300, "exposure": 100, "saturation": 110, "rotation": 0}
 
 
 def test_a_stored_calibration_overrides_the_yaml_at_start(tmp_path: Path) -> None:

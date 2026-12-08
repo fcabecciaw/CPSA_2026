@@ -40,6 +40,9 @@ const SMOOTHING = 12;
 const MAX_PIXEL_RATIO = 1.5;
 /** Where inside the room the skeleton plane sits (positive z is nearer). */
 const SKELETON_Z = 0.45;
+/** Room units a 640x480 frame spans across and up. */
+const ROOM_WIDTH = 2.3;
+const ROOM_HEIGHT = 1.92;
 
 const TOP = new THREE.Color("#4fd6ff");
 const MID = new THREE.Color("#7a6cff");
@@ -181,6 +184,11 @@ export class RoomView {
     const blend = 1 - Math.exp(-dt * SMOOTHING);
     const width = Math.max(1, pose.width);
     const height = Math.max(1, pose.height);
+    // The room keeps the proportions of the 640x480 frame it was tuned on: a
+    // portrait frame (camera on its side) is scaled by its height instead, so
+    // the skeleton is not stretched sideways.
+    const scaleY = ROOM_HEIGHT / height;
+    const scaleX = Math.min(ROOM_WIDTH / width, (ROOM_WIDTH / ROOM_HEIGHT) * (480 / 640) * scaleY);
 
     for (let index = 0; index < 17; index += 1) {
       const point = pose.keypoints[index];
@@ -190,8 +198,8 @@ export class RoomView {
         // The camera looks at the person, the room mirrors it: a wave of the
         // right hand is on the right of the skeleton too.
         target.set(
-          -(point[0] / width - 0.5) * 2.3,
-          (1 - point[1] / height) * 1.92 + 0.08,
+          -(point[0] - width / 2) * scaleX,
+          (height - point[1]) * scaleY + 0.08,
           SKELETON_Z,
         );
         if (this.seen[index] === 0) {
